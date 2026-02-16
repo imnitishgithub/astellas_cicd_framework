@@ -1,0 +1,212 @@
+parameters:
+- name: environment
+  type: string
+  default: dev
+
+- name: workspace
+  type: string
+  default: EU
+
+- name: bundleRunJobNames
+  type: object
+  default: []
+
+stages:
+- stage: Validate
+  displayName: PR Validation
+  condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'))
+  variables:
+    - ${{ if eq(parameters.workspace, 'EU') }}:
+      - group: DBX_FND_EU_VAL
+    - ${{ if eq(parameters.workspace, 'US') }}:
+      - group: DBX_FND_US_VAL
+  jobs:
+    - job: ValidateBundle
+      displayName: Lint, Tests, and Bundle Validate
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - checkout: self
+          clean: true
+          persistCredentials: true
+          path: s/self
+
+        - checkout: cicdFramework
+          path: s/framework
+
+        - task: UsePythonVersion@0
+          displayName: Use Python 3.11
+          inputs:
+            versionSpec: "3.11"
+
+        - bash: |
+            python -m pip install --upgrade pip
+            python -m pip install -e ".[dev]"
+          displayName: Install Python dependencies
+
+        - bash: ruff check src tests
+          workingDirectory: $(Pipeline.Workspace)/s/self
+          displayName: Run lint checks
+
+        - bash: pytest tests -q
+          workingDirectory: $(Pipeline.Workspace)/s/self
+          displayName: Run unit tests
+
+        - bash: |
+            set -euo pipefail
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+          displayName: Install Databricks CLI
+
+        - bash: |
+            set -euo pipefail
+            BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "val" "${BUNDLE_DIR}"
+          displayName: Bundle validate (val)
+          env:
+            DATABRICKS_AUTH_TYPE: env-oidc
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+            SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+
+- stage: BuildArtifact
+  displayName: Build immutable source artifact
+  dependsOn: []
+  condition: |
+    and(
+      succeeded(),
+      ne(variables['Build.Reason'], 'PullRequest'),
+      or(
+        eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+        startsWith(variables['Build.SourceBranch'], 'refs/tags/v')
+      )
+    )
+  jobs:
+    - job: Build
+      displayName: Publish source artifact
+      pool:
+        vmImage: ubuntu-22.04
+      steps:
+        - checkout: self
+          clean: true
+          path: s/self
+
+        - publish: $(Pipeline.Workspace)/s/self
+          artifact: bundle_source
+          displayName: Publish source artifact
+
+- stage: DeployDev
+  displayName: Deploy to Dev
+  dependsOn: BuildArtifact
+  condition: |
+    and(
+      succeeded(),
+      ne(variables['Build.Reason'], 'PullRequest'),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+      eq('${{ parameters.environment }}', 'dev')
+    )
+  variables:
+    - ${{ if eq(parameters.workspace, 'EU') }}:
+      - group: DBX_FND_EU_DEV
+    - ${{ if eq(parameters.workspace, 'US') }}:
+      - group: DBX_FND_US_DEV
+  jobs:
+    - job: DeployDev
+      displayName: Validate and deploy to dev
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/databricks-bundle-deploy.yml
+          parameters:
+            target: dev
+            stageLabel: dev
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+
+- stage: DeployVal
+  displayName: Deploy to Val
+  dependsOn: BuildArtifact
+  condition: |
+    and(
+      succeeded(),
+      ne(variables['Build.Reason'], 'PullRequest'),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+      eq('${{ parameters.environment }}', 'val')
+    )
+  variables:
+    - ${{ if eq(parameters.workspace, 'EU') }}:
+      - group: DBX_FND_EU_VAL
+    - ${{ if eq(parameters.workspace, 'US') }}:
+      - group: DBX_FND_US_VAL
+  jobs:
+    - job: DeployVal
+      displayName: Validate and deploy to val
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/databricks-bundle-deploy.yml
+          parameters:
+            target: val
+            stageLabel: val
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+
+- stage: DeployPrd
+  displayName: Deploy to Prd
+  dependsOn: BuildArtifact
+  condition: |
+    and(
+      succeeded(),
+      ne(variables['Build.Reason'], 'PullRequest'),
+      startsWith(variables['Build.SourceBranch'], 'refs/tags/v')
+    )
+  variables:
+    - ${{ if eq(parameters.workspace, 'EU') }}:
+      - group: DBX_FND_EU_PRD
+    - ${{ if eq(parameters.workspace, 'US') }}:
+      - group: DBX_FND_US_PRD
+  jobs:
+    - job: ResolvePrdApprovers
+      displayName: Resolve PRD approvers from APPROVERS
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - checkout: self
+          clean: true
+          path: s/self
+
+        - checkout: cicdFramework
+          path: s/framework
+
+        - bash: |
+            set -euo pipefail
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh" "$(Pipeline.Workspace)/s/self"
+          name: resolveApprovers
+          displayName: Load PRD approvers from APPROVERS
+
+    - job: PrdApproval
+      displayName: Approve Deployment (Production Only)
+      dependsOn: ResolvePrdApprovers
+      variables:
+        PRD_APPROVERS: $[ dependencies.ResolvePrdApprovers.outputs['resolveApprovers.PRD_APPROVERS'] ]
+      pool: server
+      steps:
+        - task: ManualValidation@1
+          displayName: Approve production deployment
+          inputs:
+            notifyUsers: $(PRD_APPROVERS)
+            approvers: $(PRD_APPROVERS)
+            onTimeout: reject
+
+    - job: DeployPrd
+      displayName: Validate and deploy to prd
+      dependsOn: PrdApproval
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/databricks-bundle-deploy.yml
+          parameters:
+            target: prd
+            stageLabel: prd
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}

@@ -1,0 +1,53 @@
+parameters:
+- name: target
+  type: string
+  default: dev
+
+- name: stageLabel
+  type: string
+  default: dev
+
+- name: bundleRunJobNames
+  type: object
+  default: []
+
+steps:
+- checkout: cicdFramework
+  path: s/framework
+
+- download: current
+  artifact: bundle_source
+
+- bash: |
+    set -euo pipefail
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+  displayName: Install Databricks CLI
+
+- bash: |
+    set -euo pipefail
+    BUNDLE_DIR="$(Pipeline.Workspace)/bundle_source"
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{ parameters.target }}" "${BUNDLE_DIR}"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" deploy "${{ parameters.target }}" "${BUNDLE_DIR}"
+  displayName: Validate and deploy bundle (${{ parameters.stageLabel }})
+  env:
+    DATABRICKS_AUTH_TYPE: env-oidc
+    DATABRICKS_HOST: $(DATABRICKS_HOST)
+    DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+
+- ${{ each bundleJobName in parameters.bundleRunJobNames }}:
+  - bash: |
+      set -euo pipefail
+      BUNDLE_DIR="$(Pipeline.Workspace)/bundle_source"
+      chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
+      "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" run "${{ parameters.target }}" "${BUNDLE_DIR}" "${{ bundleJobName }}"
+    displayName: 'Run post-deploy bundle job (${{ parameters.stageLabel }}): ${{ bundleJobName }}'
+    env:
+      DATABRICKS_AUTH_TYPE: env-oidc
+      DATABRICKS_HOST: $(DATABRICKS_HOST)
+      DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
