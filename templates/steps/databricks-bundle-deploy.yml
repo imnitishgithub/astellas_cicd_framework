@@ -18,6 +18,17 @@ steps:
 - download: current
   artifact: bundle_source
 
+- task: UsePythonVersion@0
+  displayName: Use Python 3.11
+  inputs:
+    versionSpec: "3.11"
+
+- bash: |
+    set -euo pipefail
+    python -m pip install --upgrade pip
+    python -m pip install -e "."
+  workingDirectory: $(Pipeline.Workspace)/bundle_source
+  displayName: Install Python dependencies (bundle)
 - bash: |
     set -euo pipefail
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
