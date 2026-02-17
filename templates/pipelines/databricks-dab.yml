@@ -34,15 +34,16 @@ stages:
         - checkout: cicdFramework
           path: s/framework
 
-        - task: UsePythonVersion@0
-          displayName: Use Python 3.11
-          inputs:
-            versionSpec: "3.11"
-
         - bash: |
-            python -m pip install --upgrade pip
-            python -m pip install -e ".[dev]"
-          displayName: Install Python dependencies
+            set -euo pipefail
+            python3 -V
+            rm -rf .venv
+            python3 -m venv .venv
+            .venv/bin/python -m pip install --upgrade pip
+            .venv/bin/python -m pip install -e ".[dev]"
+            echo "##vso[task.prependpath]$(pwd)/.venv/bin"
+          workingDirectory: $(Pipeline.Workspace)/s/self
+          displayName: Setup Python venv
 
         - bash: ruff check src tests
           workingDirectory: $(Pipeline.Workspace)/s/self

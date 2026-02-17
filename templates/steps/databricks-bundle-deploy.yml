@@ -18,17 +18,17 @@ steps:
 - download: current
   artifact: bundle_source
 
-- task: UsePythonVersion@0
-  displayName: Use Python 3.11
-  inputs:
-    versionSpec: "3.11"
-
 - bash: |
     set -euo pipefail
-    python -m pip install --upgrade pip
-    python -m pip install -e "."
+    python3 -V
+    rm -rf .venv
+    python3 -m venv .venv
+    .venv/bin/python -m pip install --upgrade pip
+    .venv/bin/python -m pip install -e "."
+    echo "##vso[task.prependpath]$(pwd)/.venv/bin"
   workingDirectory: $(Pipeline.Workspace)/bundle_source
-  displayName: Install Python dependencies (bundle)
+  displayName: Setup Python venv (bundle)
+
 - bash: |
     set -euo pipefail
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
