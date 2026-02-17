@@ -49,7 +49,7 @@ Queue-time template parameters:
 
 - `environment`: `dev | val | prd`
 - `workspace`: `EU | US`
-- `bundleRunJobNames`: optional list of post-deploy bundle jobs
+- `bundleRunJobNames`: optional list of post-deploy bundle jobs (default: [] = deploy-only)
 
 ## Authentication Model
 

@@ -29,8 +29,9 @@ steps:
     BUNDLE_DIR="$(Pipeline.Workspace)/bundle_source"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{ parameters.target }}" "${BUNDLE_DIR}"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" summary "${{ parameters.target }}" "${BUNDLE_DIR}"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" deploy "${{ parameters.target }}" "${BUNDLE_DIR}"
-  displayName: Validate and deploy bundle (${{ parameters.stageLabel }})
+  displayName: Validate, summarize, and deploy bundle (${{ parameters.stageLabel }})
   env:
     DATABRICKS_AUTH_TYPE: env-oidc
     DATABRICKS_HOST: $(DATABRICKS_HOST)
