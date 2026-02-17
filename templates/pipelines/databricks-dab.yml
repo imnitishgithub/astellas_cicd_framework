@@ -80,7 +80,11 @@ stages:
       ne(variables['Build.Reason'], 'PullRequest'),
       or(
         eq(variables['Build.SourceBranch'], 'refs/heads/main'),
-        startsWith(variables['Build.SourceBranch'], 'refs/tags/v')
+        startsWith(variables['Build.SourceBranch'], 'refs/tags/v'),
+        and(
+          eq('${{ parameters.environment }}', 'dev'),
+          eq(variables['Build.Reason'], 'Manual')
+        )
       )
     )
   jobs:
@@ -104,8 +108,14 @@ stages:
     and(
       succeeded(),
       ne(variables['Build.Reason'], 'PullRequest'),
-      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
-      eq('${{ parameters.environment }}', 'dev')
+      eq('${{ parameters.environment }}', 'dev'),
+      or(
+        eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+        and(
+          eq(variables['Build.Reason'], 'Manual'),
+          startsWith(variables['Build.SourceBranch'], 'refs/heads/')
+        )
+      )
     )
   variables:
     - ${{ if eq(parameters.workspace, 'EU') }}:
