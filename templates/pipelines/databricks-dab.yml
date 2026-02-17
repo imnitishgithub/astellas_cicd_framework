@@ -34,10 +34,10 @@ stages:
         - checkout: cicdFramework
           path: s/framework
 
-        - task: UsePythonVersion@0
-          displayName: Use Python 3.11
-          inputs:
-            versionSpec: "3.11"
+        # - task: UsePythonVersion@0
+        #   displayName: Use Python 3.11
+        #   inputs:
+        #     versionSpec: "3.11"
 
         - bash: |
             python -m pip install --upgrade pip
