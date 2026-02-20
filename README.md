@@ -4,10 +4,10 @@ Centralized Azure DevOps templates and helper scripts for Databricks Asset Bundl
 
 ## Current Stable Reference
 
-- Current stable tag: `v0.1.0`
+- Current stable tag: `v0.1.1`
 - Production deploy stage (`DeployPrd`) is tag-gated and runs only for refs matching `refs/tags/v*`.
-- Non-production deploy stages (`DeployDev`, `DeployVal`) run only from `refs/heads/main`.
-- Recommended consumer reference: `ref: refs/tags/v0.1.0`
+- Non-production deploy stages (`DeployDev`, `DeployVal`) run from `refs/heads/main` or via manual trigger on any branch.
+- Recommended consumer reference: `ref: refs/tags/v0.1.1`
 
 ## Repository Structure
 
@@ -23,6 +23,7 @@ Centralized Azure DevOps templates and helper scripts for Databricks Asset Bundl
 |       |-- install_databricks_cli.sh
 |       |-- get_databricks_oidc_token.sh
 |       |-- run_bundle_command.sh
+|       |-- seed_python_toolcache.sh
 |       `-- resolve_prd_approvers.sh
 `-- examples/
     `-- consumer/
@@ -34,9 +35,9 @@ Centralized Azure DevOps templates and helper scripts for Databricks Asset Bundl
 Template entrypoint: `templates/pipelines/databricks-dab.yml`
 
 - `Validate` stage runs only for PR builds (`Build.Reason == PullRequest`).
-- `BuildArtifact` runs for non-PR builds on `main` or `v*` tags and publishes immutable source as `bundle_source`.
+- `BuildArtifact` runs for non-PR builds on `main`, `v*` tags, or manual triggers and publishes immutable source as `bundle_source`.
 - `DeployDev` runs only when:
-  - source ref is `refs/heads/main`
+  - source ref is `refs/heads/main`, or trigger is manual from any branch
   - `environment == dev`
 - `DeployVal` runs only when:
   - source ref is `refs/heads/main`
@@ -63,7 +64,11 @@ Required environment variables:
 - `SYSTEM_ACCESSTOKEN`
 - `SYSTEM_OIDCREQUESTURI`
 
-`run_bundle_command.sh` refreshes `DATABRICKS_OIDC_TOKEN` before each Databricks CLI invocation.
+`run_bundle_command.sh` refreshes `DATABRICKS_OIDC_TOKEN` before each Databricks CLI invocation and supports `validate`, `summary`, `deploy`, and `run` commands.
+
+During deploy stages the pipeline runs `validate → summary → deploy` in sequence, printing a human-readable bundle diff before applying changes.
+
+`seed_python_toolcache.sh` is a self-hosted agent workaround that seeds the Azure Pipelines toolcache with a known Python version when `UsePythonVersion` fails due to missing `libpython`. Both the PR validation and deploy stages install dependencies into an isolated `.venv`.
 
 ## Required Azure DevOps Setup
 
