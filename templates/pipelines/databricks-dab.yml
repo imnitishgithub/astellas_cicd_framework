@@ -87,7 +87,7 @@ stages:
       ne(variables['Build.Reason'], 'PullRequest'),
       or(
         eq(variables['Build.SourceBranch'], 'refs/heads/main'),
-        startsWith(variables['Build.SourceBranch'], 'refs/tags/v'),
+        startsWith(variables['Build.SourceBranch'], 'refs/feature/publish-artifacts'),
         and(
           eq('${{ parameters.environment }}', 'dev'),
           eq(variables['Build.Reason'], 'Manual')
