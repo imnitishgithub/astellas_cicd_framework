@@ -107,7 +107,7 @@ stages:
         #- publish: $(Pipeline.Workspace)/s/self
         #  artifact: bundle_source
         #  displayName: Publish source artifact
-        
+
         - script: |
             echo "Prepare artifact folder"
             mkdir -p $(Build.ArtifactStagingDirectory)/package
@@ -120,7 +120,7 @@ stages:
             command: publish
             publishDirectory: '$(Build.ArtifactStagingDirectory)/package'
             feedsToUse: internal
-            vstsFeedPublish: 'databricks-feed'
+            vstsFeedPublish: 'ENABLEMENTX Data Foundations and Platforms/databricks-feed'
             vstsFeedPackagePublish: 'databricks-artifact'
             versionOption: patch
 
