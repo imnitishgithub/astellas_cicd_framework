@@ -104,9 +104,16 @@ stages:
           clean: true
           path: s/self
 
-        - publish: $(Pipeline.Workspace)/s/self
-          artifact: bundle_source
-          displayName: Publish source artifact
+        #- publish: $(Pipeline.Workspace)/s/self
+        #  artifact: bundle_source
+        #  displayName: Publish source artifact
+
+        - task: PublishPipelineArtifact@1
+          displayName: Publish Databricks Artifact
+          inputs:
+            targetPath: '$(Build.ArtifactStagingDirectory)/databricks'
+            artifact: 'databricks-artifact'
+            publishLocation: 'pipeline'
 
 - stage: DeployDev
   displayName: Deploy to Dev
