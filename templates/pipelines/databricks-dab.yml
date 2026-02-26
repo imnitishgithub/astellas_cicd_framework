@@ -107,6 +107,14 @@ stages:
         #- publish: $(Pipeline.Workspace)/s/self
         #  artifact: bundle_source
         #  displayName: Publish source artifact
+        - script: |        
+            echo "Exporting Databricks workspace"
+            mkdir $(Build.ArtifactStagingDirectory)/databricks
+
+            databricks workspace export_dir \
+              /Workspace/Repos/project \
+              $(Build.ArtifactStagingDirectory)/databricks \
+              --overwrite
 
         - task: PublishPipelineArtifact@1
           displayName: Publish Databricks Artifact
