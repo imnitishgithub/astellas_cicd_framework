@@ -108,13 +108,17 @@ stages:
         #  artifact: bundle_source
         #  displayName: Publish source artifact
         - script: |
-            echo "Install Databricks CLI"
-            pip install databricks-cli
+            set -e
 
-            echo "Exporting Databricks workspace"
-            mkdir $(Build.ArtifactStagingDirectory)/databricks
+            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
 
-            databricks workspace export_dir \
+            export DATABRICKS_HOST=$(DEV_DATABRICKS_HOST)
+            export DATABRICKS_TOKEN=$(DEV_DATABRICKS_TOKEN)
+            export DATABRICKS_AUTH_TYPE=pat
+
+            mkdir -p $(Build.ArtifactStagingDirectory)/databricks
+
+            databricks workspace export-dir \
               /Workspace/Repos/project \
               $(Build.ArtifactStagingDirectory)/databricks \
               --overwrite
