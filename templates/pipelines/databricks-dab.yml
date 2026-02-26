@@ -107,7 +107,10 @@ stages:
         #- publish: $(Pipeline.Workspace)/s/self
         #  artifact: bundle_source
         #  displayName: Publish source artifact
-        - script: |        
+        - script: |
+            echo "Install Databricks CLI"
+            pip install databricks-cli
+
             echo "Exporting Databricks workspace"
             mkdir $(Build.ArtifactStagingDirectory)/databricks
 
@@ -115,7 +118,7 @@ stages:
               /Workspace/Repos/project \
               $(Build.ArtifactStagingDirectory)/databricks \
               --overwrite
-
+          
         - task: PublishPipelineArtifact@1
           displayName: Publish Databricks Artifact
           inputs:
