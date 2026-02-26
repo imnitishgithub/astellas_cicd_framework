@@ -107,28 +107,22 @@ stages:
         #- publish: $(Pipeline.Workspace)/s/self
         #  artifact: bundle_source
         #  displayName: Publish source artifact
+        
         - script: |
-            set -e
+            echo "Prepare artifact folder"
+            mkdir -p $(Build.ArtifactStagingDirectory)/package
+            cp -R * $(Build.ArtifactStagingDirectory)/package
+          displayName: Prepare Files
 
-            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
-
-            export DATABRICKS_HOST=$(DEV_DATABRICKS_HOST)
-            export DATABRICKS_TOKEN=$(DEV_DATABRICKS_TOKEN)
-            export DATABRICKS_AUTH_TYPE=pat
-
-            mkdir -p $(Build.ArtifactStagingDirectory)/databricks
-
-            databricks workspace export-dir \
-              /Workspace/Repos/project \
-              $(Build.ArtifactStagingDirectory)/databricks \
-              --overwrite
-          
-        - task: PublishPipelineArtifact@1
-          displayName: Publish Databricks Artifact
+        - task: UniversalPackages@0
+          displayName: Publish to Azure Artifacts Feed
           inputs:
-            targetPath: '$(Build.ArtifactStagingDirectory)/databricks'
-            artifact: 'databricks-artifact'
-            publishLocation: 'pipeline'
+            command: publish
+            publishDirectory: '$(Build.ArtifactStagingDirectory)/package'
+            feedsToUse: internal
+            vstsFeedPublish: 'databricks-feed'
+            vstsFeedPackagePublish: 'databricks-artifact'
+            versionOption: patch
 
 - stage: DeployDev
   displayName: Deploy to Dev
