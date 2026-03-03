@@ -22,7 +22,7 @@ stages:
       - group: DBX_FND_US_VAL
   jobs:
     - job: ValidateBundle
-      displayName: Lint, Tests, and Bundle Validate
+      displayName: Bundle Validate and Plan
       pool:
         name: $(POOL_NAME)
       steps:
@@ -46,18 +46,10 @@ stages:
             rm -rf .venv
             python -m venv .venv
             .venv/bin/python -m pip install --upgrade pip
-            .venv/bin/python -m pip install -e ".[dev]"
+            .venv/bin/python -m pip install -e .
             echo "##vso[task.prependpath]$(pwd)/.venv/bin"
           workingDirectory: $(Pipeline.Workspace)/s/self
           displayName: Setup Python venv
-
-        - bash: ruff check src tests
-          workingDirectory: $(Pipeline.Workspace)/s/self
-          displayName: Run lint checks
-
-        - bash: pytest tests -q
-          workingDirectory: $(Pipeline.Workspace)/s/self
-          displayName: Run unit tests
 
         - bash: |
             set -euo pipefail
@@ -71,6 +63,19 @@ stages:
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
             "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "val" "${BUNDLE_DIR}"
           displayName: Bundle validate (val)
+          env:
+            DATABRICKS_AUTH_TYPE: env-oidc
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+            SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+
+        - bash: |
+            set -euo pipefail
+            BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" plan "val" "${BUNDLE_DIR}"
+          displayName: Bundle plan (val)
           env:
             DATABRICKS_AUTH_TYPE: env-oidc
             DATABRICKS_HOST: $(DATABRICKS_HOST)

@@ -5,6 +5,7 @@ usage() {
   cat <<'EOF'
 Usage:
   run_bundle_command.sh validate <target> [bundle_dir]
+  run_bundle_command.sh plan <target> [bundle_dir]
   run_bundle_command.sh summary <target> [bundle_dir]
   run_bundle_command.sh deploy <target> [bundle_dir]
   run_bundle_command.sh run <target> <bundle_dir> <bundle_job_name> [extra bundle run args...]
@@ -74,6 +75,10 @@ bundle_var_args=(--var="service_principal_name=${DATABRICKS_CLIENT_ID}")
 case "${command_name}" in
   validate)
     run_databricks bundle validate -t "${target}" "${bundle_var_args[@]}"
+    ;;
+
+  plan)
+    run_databricks bundle plan -t "${target}" "${bundle_var_args[@]}"
     ;;
 
   summary)
