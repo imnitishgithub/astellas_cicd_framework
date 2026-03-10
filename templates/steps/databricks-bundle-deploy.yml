@@ -44,7 +44,7 @@ steps:
     .venv/bin/python -m pip install --upgrade pip
     .venv/bin/python -m pip install -e "."
     echo "##vso[task.prependpath]$(pwd)/.venv/bin"
-  workingDirectory: $(Pipeline.Workspace)/bundle_source
+  workingDirectory: $(Pipeline.Workspace)/artifact
   displayName: Setup Python venv (bundle)
 
 - bash: |
