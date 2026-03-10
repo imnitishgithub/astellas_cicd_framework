@@ -98,7 +98,7 @@ stages:
     - job: Build
       displayName: Publish source artifact
       pool:
-        name: Astellas-ManagedDevops-Dev
+        name: ubuntu-22.04
       steps:
         - checkout: self
           clean: true
