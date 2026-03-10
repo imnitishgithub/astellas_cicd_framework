@@ -55,7 +55,7 @@ steps:
 
 - bash: |
     set -euo pipefail
-    BUNDLE_DIR="$(Pipeline.Workspace)/bundle_source"
+    BUNDLE_DIR="$(Pipeline.Workspace)/artifact"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{ parameters.target }}" "${BUNDLE_DIR}"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" summary "${{ parameters.target }}" "${BUNDLE_DIR}"
@@ -71,7 +71,7 @@ steps:
 - ${{ each bundleJobName in parameters.bundleRunJobNames }}:
   - bash: |
       set -euo pipefail
-      BUNDLE_DIR="$(Pipeline.Workspace)/bundle_source"
+      BUNDLE_DIR="$(Pipeline.Workspace)/artifact"
       chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
       "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" run "${{ parameters.target }}" "${BUNDLE_DIR}" "${{ bundleJobName }}"
     displayName: 'Run post-deploy bundle job (${{ parameters.stageLabel }}): ${{ bundleJobName }}'
