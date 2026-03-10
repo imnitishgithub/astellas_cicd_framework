@@ -1,0 +1,164 @@
+parameters:
+- name: workspace
+  type: string
+  default: ALL
+  values:
+    - EU
+    - US
+    - ALL
+
+- name: volumePath
+  type: string
+  default: /Volumes/platform_assets/library_management/python_wheels
+
+- name: runTests
+  type: boolean
+  default: true
+
+stages:
+# ── PR Validation ──────────────────────────────────────────────
+- stage: Validate
+  displayName: PR Validation
+  condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'))
+  jobs:
+    - job: ValidateWheel
+      displayName: Build wheel and run tests
+      pool:
+        vmImage: ubuntu-22.04
+      steps:
+        - checkout: self
+          clean: true
+
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: '3.11'
+
+        - bash: |
+            set -euo pipefail
+            pip install --quiet --disable-pip-version-check uv
+            uv build --wheel
+          displayName: Build wheel
+
+        - ${{ if eq(parameters.runTests, true) }}:
+          - bash: |
+              set -uo pipefail
+              pip install --quiet --disable-pip-version-check pytest
+              set +e
+              python -m pytest tests/ -v
+              rc=$?
+              set -e
+              if [ $rc -eq 5 ]; then
+                echo "No tests collected, skipping"
+                exit 0
+              fi
+              exit $rc
+            displayName: Run tests
+
+# ── Build Artifact ─────────────────────────────────────────────
+- stage: BuildArtifact
+  displayName: Build wheel artifact
+  dependsOn: []
+  condition: |
+    and(
+      succeeded(),
+      ne(variables['Build.Reason'], 'PullRequest'),
+      or(
+        eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+        eq(variables['Build.Reason'], 'Manual')
+      )
+    )
+  jobs:
+    - job: Build
+      displayName: Build and publish wheel
+      pool:
+        vmImage: ubuntu-22.04
+      steps:
+        - checkout: self
+          clean: true
+          path: s/self
+
+        - checkout: cicdFramework
+          path: s/framework
+
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: '3.11'
+
+        - bash: |
+            set -euo pipefail
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/build_wheel.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/build_wheel.sh" "$(Pipeline.Workspace)/s/self"
+          name: buildStep
+          displayName: Build wheel
+
+        - publish: $(Pipeline.Workspace)/s/self/dist
+          artifact: wheel_artifact
+          displayName: Publish wheel artifact
+
+# ── Deploy ─────────────────────────────────────────────────────
+- stage: Deploy
+  displayName: Deploy wheel
+  dependsOn: BuildArtifact
+  condition: succeeded()
+  jobs:
+    - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_EU
+        displayName: Upload wheel (EU)
+        variables:
+          - group: DBX_FND_EU_DEV
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: EU
+              volumePath: ${{ parameters.volumePath }}
+
+    - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_US
+        displayName: Upload wheel (US)
+        variables:
+          - group: DBX_FND_US_DEV
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: US
+              volumePath: ${{ parameters.volumePath }}
+
+# ── Tag Release ────────────────────────────────────────────────
+- stage: TagRelease
+  displayName: Create release tag
+  dependsOn: Deploy
+  condition: |
+    and(
+      succeeded(),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    )
+  jobs:
+    - job: CreateTag
+      displayName: Tag release from pyproject.toml version
+      pool:
+        vmImage: ubuntu-22.04
+      steps:
+        - checkout: self
+          clean: true
+          persistCredentials: true
+
+        - bash: |
+            set -euo pipefail
+            VERSION=$(grep -oP 'version\s*=\s*"\K[^"]+' pyproject.toml)
+            if [[ -z "$VERSION" ]]; then
+              echo "##[error]Could not extract version from pyproject.toml"
+              exit 1
+            fi
+            TAG="v${VERSION}"
+            if git ls-remote --tags origin "refs/tags/${TAG}" | grep -q "${TAG}"; then
+              echo "Tag ${TAG} already exists on remote, skipping"
+            else
+              git tag "${TAG}"
+              git push origin "${TAG}"
+              echo "Created and pushed tag: ${TAG}"
+            fi
+          displayName: Create and push version tag
