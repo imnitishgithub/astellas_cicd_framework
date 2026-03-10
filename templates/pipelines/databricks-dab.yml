@@ -98,7 +98,7 @@ stages:
     - job: Build
       displayName: Publish source artifact
       pool:
-        name: ubuntu-22.04
+        name: Azure Pipelines
       steps:
         - checkout: self
           clean: true
