@@ -15,8 +15,20 @@ steps:
 - checkout: cicdFramework
   path: s/framework
 
-- download: current
-  artifact: bundle_source
+#- download: current
+#  artifact: bundle_source
+
+- task: UniversalPackages@0
+  displayName: Download package from Azure Artifacts Feed
+  inputs:
+    command: download
+    feedsToUse: internal
+    vstsFeed: 'ENABLEMENTX Data Foundations and Platforms/databricks-feed'
+    vstsFeedPackage: 'databricks-artifact'
+    vstsPackageVersion: '*'
+    downloadDirectory: '$(Pipeline.Workspace)/artifact'  
+
+  
 
 - bash: |
     set -euo pipefail
