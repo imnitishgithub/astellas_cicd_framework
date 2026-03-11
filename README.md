@@ -3,7 +3,6 @@
 Centralized Azure DevOps pipeline templates and helper scripts for Databricks Asset Bundle (DAB) repositories.
 
 **Current stable release:** `v0.2.0`  
-**Current main state:** includes Python wheel templates (`templates/pipelines/python-wheel.yml`, `templates/steps/python-wheel-deploy.yml`, `scripts/ado/build_wheel.sh`, `scripts/ado/upload_wheel.sh`)
 
 ---
 
