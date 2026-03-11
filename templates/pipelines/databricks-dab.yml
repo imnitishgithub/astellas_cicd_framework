@@ -67,6 +67,31 @@ stages:
 
         - bash: |
             set -euo pipefail
+            echo "Validating permissions in PROD target..."
+            python << 'EOF'
+            import yaml, sys
+            with open("targets.yml") as f:
+            data = yaml.safe_load(f)
+            prod = data.get("targets", {}).get("prod", {})
+            forbidden = "CAN_MANAGE"
+            def scan(node):
+            if isinstance(node, dict):
+            for k,v in node.items():
+            if k == "level" and v == forbidden:
+            print(" Forbidden permission '{forbidden}' found in PROD target")
+            sys.exit(1)
+            scan(v)
+            elif isinstance(node, list):
+            for i in node:
+            scan(i)
+            scan(prod)
+            print("PROD permission validation passed")
+            EOF
+            workingDirectory: $(Pipeline.Workspace)/s/self
+          displayName: Validate PROD Permissions (Block CAN_MANAGE)
+
+        - bash: |
+            set -euo pipefail
             BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
             "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "val" "${BUNDLE_DIR}"
