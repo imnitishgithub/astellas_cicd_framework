@@ -8,7 +8,9 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks As
 
 ## Quick Start
 
-For DAB consumers, reference this repo as a resource and extend the DAB template:
+Use this repo as a template resource and pin to the released tag `v0.2.0`.
+
+For DAB consumers:
 
 ```yaml
 resources:
@@ -25,10 +27,11 @@ extends:
     environment: dev       # dev | val | prd
     bundleRunJobNames:
       - my_post_deploy_job # optional: post-deploy jobs to run
+```
 
 ---
 
-For Python wheel consumers, temporarily reference `main` until `v0.2.0` is tagged:
+For Python wheel consumers:
 
 ```yaml
 resources:
@@ -36,14 +39,14 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/heads/main
+      ref: refs/tags/v0.2.0
 
 extends:
   template: templates/pipelines/python-wheel.yml@cicdFramework
   parameters:
     workspace: EU          # EU | US
 ```
-```
+
 
 A fully working consumer example is available in [databricks_repo_template](https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/databricks_repo_template).
 
