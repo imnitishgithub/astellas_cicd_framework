@@ -2,13 +2,14 @@
 
 Centralized Azure DevOps pipeline templates and helper scripts for Databricks Asset Bundle (DAB) repositories.
 
-**Current stable release:** `v0.1.1`
+**Current stable release:** `v0.2.0`  
+**Current main state:** includes Python wheel templates (`templates/pipelines/python-wheel.yml`, `templates/steps/python-wheel-deploy.yml`, `scripts/ado/build_wheel.sh`, `scripts/ado/upload_wheel.sh`)
 
 ---
 
 ## Quick Start
 
-Reference this repo as a resource in your `azure-pipelines.yml` and extend the DAB template:
+For DAB consumers, reference this repo as a resource and extend the DAB template:
 
 ```yaml
 resources:
@@ -16,7 +17,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.1.1  # always pin to a release tag, never main
+      ref: refs/tags/v0.2.0  # always pin to a release tag, never main
 
 extends:
   template: templates/pipelines/databricks-dab.yml@cicdFramework
@@ -25,6 +26,24 @@ extends:
     environment: dev       # dev | val | prd
     bundleRunJobNames:
       - my_post_deploy_job # optional: post-deploy jobs to run
+
+---
+
+For Python wheel consumers, temporarily reference `main` until `v0.2.0` is tagged:
+
+```yaml
+resources:
+  repositories:
+    - repository: cicdFramework
+      type: git
+      name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
+      ref: refs/heads/main
+
+extends:
+  template: templates/pipelines/python-wheel.yml@cicdFramework
+  parameters:
+    workspace: EU          # EU | US
+```
 ```
 
 A fully working consumer example is available in [databricks_repo_template](https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/databricks_repo_template).
@@ -38,14 +57,18 @@ A fully working consumer example is available in [databricks_repo_template](http
 |-- templates/
 |   |-- pipelines/
 |   |   `-- databricks-dab.yml          # Main pipeline entrypoint (extend this)
+|   |   `-- python-wheel.yml           # Python wheel pipeline entrypoint
 |   `-- steps/
 |       `-- databricks-bundle-deploy.yml # Deploy step template
+|       `-- python-wheel-deploy.yml      # Python wheel deploy step template
 |-- scripts/
 |   `-- ado/
 |       |-- install_databricks_cli.sh   # Installs Databricks CLI on agent
 |       |-- get_databricks_oidc_token.sh
 |       |-- run_bundle_command.sh       # Wraps validate / summary / deploy / run
 |       |-- seed_python_toolcache.sh    # Self-hosted agent Python workaround
+|       |-- build_wheel.sh              # Build Python wheel for release pipelines
+|       `-- upload_wheel.sh             # Upload Python wheel package to artifact feed
 |       `-- resolve_prd_approvers.sh    # Parses APPROVERS for production gates
 ```
 
