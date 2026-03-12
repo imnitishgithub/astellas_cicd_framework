@@ -72,7 +72,7 @@ stages:
             echo "Validating permissions in PROD target..."
             python << 'EOF'
             import yaml, sys
-            with open("targets.yml") as f:
+            with open("bundle/targets.yml") as f:
               data = yaml.safe_load(f)
             prod = data.get("targets", {}).get("prod", {})
             forbidden = "CAN_MANAGE"
