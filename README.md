@@ -85,14 +85,6 @@ extends:
     volumePath: /Volumes/platform_assets/library_management/python_wheels
 ```
 
-### 3) Adding a future template
-
-Use the same pattern:
-
-- Add a new entry under `templates/pipelines/`.
-- Add supporting step templates under `templates/steps/` only if needed.
-- Document the new template in this README with a short usage block.
-- Cut a release tag before asking consumers to pin to it.
 
 ## Template behavior
 
@@ -177,4 +169,5 @@ The parser in `resolve_prd_approvers.sh`:
 - Use this repo as the source of truth for stable pipeline contracts.
 
 For a full consumer example, see `databricks_repo_template`.
+
 
