@@ -82,7 +82,7 @@ stages:
                     file_path = os.path.join(root, "targets.yml")
                     break
             if not file_path:
-                print("❌ targets.yml not found")
+                print("targets.yml not found")
                 sys.exit(1)
             with open(file_path) as f:
                 data = yaml.safe_load(f)
@@ -95,7 +95,7 @@ stages:
             #   sys.exit(1)
             # with open("file_path") as f:
             #   data = yaml.safe_load(f)
-            prod = data.get("targets", {}).get("prod", {})
+            prod = data.get("targets", {}).get("prd", {})
             forbidden = "CAN_MANAGE"
             def scan(node):
               if isinstance(node, dict):
