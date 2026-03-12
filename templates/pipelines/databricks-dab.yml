@@ -110,7 +110,7 @@ stages:
             scan(prod)
             print("PROD permission validation passed")
             EOF
-            workingDirectory: $(Pipeline.Workspace)/s/self
+          workingDirectory: $(Pipeline.Workspace)/s/self
           displayName: Validate PROD Permissions (Block CAN_MANAGE)
 
         - bash: |
