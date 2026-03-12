@@ -5,8 +5,8 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 ## Release and versioning
 
 - **Current stable release:** `v0.2.0`
-- Framework changes should be consumed by pinning a release tag (example below), not by feature branches.
-- Production deployments in the DAB flow are tag-driven by `v*` refs.
+- Framework changes should be consumed by pinning a release tag (example below).
+- Production deployments are tag-driven by `v*` refs.
 
 ## Repository layout
 
@@ -177,3 +177,4 @@ The parser in `resolve_prd_approvers.sh`:
 - Use this repo as the source of truth for stable pipeline contracts.
 
 For a full consumer example, see `databricks_repo_template`.
+
