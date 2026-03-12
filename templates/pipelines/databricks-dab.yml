@@ -75,15 +75,15 @@ stages:
             prod = data.get("targets", {}).get("prod", {})
             forbidden = "CAN_MANAGE"
             def scan(node):
-            if isinstance(node, dict):
-            for k,v in node.items():
-            if k == "level" and v == forbidden:
-            print(" Forbidden permission '{forbidden}' found in PROD target")
-            sys.exit(1)
-            scan(v)
-            elif isinstance(node, list):
-            for i in node:
-            scan(i)
+              if isinstance(node, dict):
+                for k,v in node.items():
+                  if k == "level" and v == forbidden:
+                    print(" Forbidden permission '{forbidden}' found in PROD target")
+                    sys.exit(1)
+                  scan(v)
+              elif isinstance(node, list):
+                for i in node:
+                  scan(i)
             scan(prod)
             print("PROD permission validation passed")
             EOF
