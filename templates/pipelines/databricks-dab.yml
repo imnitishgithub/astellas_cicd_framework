@@ -71,7 +71,7 @@ stages:
             python << 'EOF'
             import yaml, sys
             with open("targets.yml") as f:
-            data = yaml.safe_load(f)
+              data = yaml.safe_load(f)
             prod = data.get("targets", {}).get("prod", {})
             forbidden = "CAN_MANAGE"
             def scan(node):
