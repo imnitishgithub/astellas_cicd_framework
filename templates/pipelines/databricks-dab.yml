@@ -73,7 +73,6 @@ stages:
             pwd
             echo "Listing repo files:"
             ls -R
-          displayName: Debug Repository Structure
             echo "Validating permissions in PROD target..."
             python << 'EOF'
             import yaml, sys
