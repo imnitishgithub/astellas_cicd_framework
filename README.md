@@ -1,14 +1,39 @@
 # Astellas CI/CD Framework
 
-Centralized Azure DevOps pipeline templates and helper scripts for Databricks Asset Bundle (DAB) repositories.
+Centralized Azure DevOps pipeline templates and helper scripts for Databricks repository workflows, including both bundle and Python-wheel release pipelines.
 
-**Current stable release:** `v0.1.1`
+## Release and versioning
 
----
+- **Current stable release:** `v0.2.0`
+- Framework changes should be consumed by pinning a release tag (example below).
+- Production deployments are tag-driven by `v*` refs.
 
-## Quick Start
+## Repository layout
 
-Reference this repo as a resource in your `azure-pipelines.yml` and extend the DAB template:
+```text
+a[.]
+|-- templates/
+|   |-- pipelines/
+|   |   |-- databricks-dab.yml     # Databricks Asset Bundle deployment pipeline
+|   |   `-- python-wheel.yml       # Python wheel build/deploy pipeline
+|   `-- steps/
+|       |-- databricks-bundle-deploy.yml # Shared bundle deploy + post-deploy jobs
+|       `-- python-wheel-deploy.yml      # Upload wheel to Databricks Volume
+|-- scripts/
+|   `-- ado/
+|       |-- build_wheel.sh              # Build wheel package
+|       |-- get_databricks_oidc_token.sh
+|       |-- install_databricks_cli.sh   # Install Databricks CLI on agent
+|       |-- resolve_prd_approvers.sh    # Read APPROVERS section in consumer repo
+|       |-- run_bundle_command.sh       # Wrapper for validate/summary/deploy/run
+|       |-- seed_python_toolcache.sh    # Ensure Python tool availability
+|       `-- upload_wheel.sh             # Upload wheel artifact to Databricks volume
+|-- README.md
+```
+
+## How to consume the framework
+
+Use one repo resource entry and pin to a release tag:
 
 ```yaml
 resources:
@@ -16,92 +41,107 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.1.1  # always pin to a release tag, never main
+      ref: refs/tags/v0.2.0
+```
+
+Then extend the required template under `extends`.
+
+## Quick Start (two current templates)
+
+### 1) Databricks Asset Bundle (`databricks-dab.yml`)
+
+```yaml
+resources:
+  repositories:
+    - repository: cicdFramework
+      type: git
+      name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
+      ref: refs/tags/v0.2.0
 
 extends:
   template: templates/pipelines/databricks-dab.yml@cicdFramework
   parameters:
-    workspace: EU          # EU | US
-    environment: dev       # dev | val | prd
+    workspace: EU            # EU | US
+    environment: dev         # dev | val | prd
     bundleRunJobNames:
-      - my_post_deploy_job # optional: post-deploy jobs to run
+      - my_post_deploy_job   # optional
 ```
 
-A fully working consumer example is available in [databricks_repo_template](https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/databricks_repo_template).
+### 2) Python wheel release (`python-wheel.yml`)
 
----
+```yaml
+resources:
+  repositories:
+    - repository: cicdFramework
+      type: git
+      name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
+      ref: refs/tags/v0.2.0
 
-## Repository Structure
+extends:
+  template: templates/pipelines/python-wheel.yml@cicdFramework
+  parameters:
+    workspace: ALL          # EU | US | ALL
+    runTests: true
+    volumePath: /Volumes/platform_assets/library_management/python_wheels
+```
+
+
+## Template behavior
+
+### `templates/pipelines/databricks-dab.yml`
+
+**Parameters**
+
+- `workspace` (`EU` | `US`) default `EU`
+- `environment` (`dev` | `val` | `prd`) default `dev`
+- `bundleRunJobNames` (list) default `[]`
+
+**Stage flow**
+
+1. `Validate` runs on PRs only.
+2. `BuildArtifact` runs on non-PR source:
+   - `main`
+   - tags matching `v*`
+   - manual runs in `dev`
+3. `DeployDev` runs when environment is `dev` and the branch is `main` or any branch in manual mode.
+4. `DeployVal` runs on `main` only when environment is `val`.
+5. `DeployPrd` runs for `v*` tags, with approvers loaded from consumer `APPROVERS` file.
+
+### `templates/pipelines/python-wheel.yml`
+
+**Parameters**
+
+- `workspace` (`EU` | `US` | `ALL`) default `ALL`
+- `volumePath` (string) default `/Volumes/platform_assets/library_management/python_wheels`
+- `runTests` (boolean) default `true`
+
+**Stage flow**
+
+1. `Validate` builds wheel and optionally runs tests on PRs.
+2. `BuildArtifact` builds and publishes `wheel_artifact` on non-PR `main` or manual runs.
+3. `Deploy` uploads to Databricks volume per workspace (`EU`, `US`, or both).
+4. `TagRelease` checks `pyproject.toml` and creates `v<version>` on `main` when available.
+
+## Environment variables / permissions required
+
+### Authentication
+
+The templates use OIDC-based Databricks auth (`DATABRICKS_AUTH_TYPE=env-oidc`), with workspace client credentials provided through Azure DevOps variable groups.
+
+| Region | Variable groups | Used by |
+|---|---|---|
+| EU | `DBX_FND_EU_DEV`, `DBX_FND_EU_VAL`, `DBX_FND_EU_PRD` | DAB, Python wheel deploy |
+| US | `DBX_FND_US_DEV`, `DBX_FND_US_VAL`, `DBX_FND_US_PRD` | DAB, Python wheel deploy |
+
+
+
+## Production approval contract
+
+For DAB production deployments, the approver list is read from consumer repository `APPROVERS` by
+`scripts/ado/resolve_prd_approvers.sh` and must include a section exactly named:
 
 ```text
-.
-|-- templates/
-|   |-- pipelines/
-|   |   `-- databricks-dab.yml          # Main pipeline entrypoint (extend this)
-|   `-- steps/
-|       `-- databricks-bundle-deploy.yml # Deploy step template
-|-- scripts/
-|   `-- ado/
-|       |-- install_databricks_cli.sh   # Installs Databricks CLI on agent
-|       |-- get_databricks_oidc_token.sh
-|       |-- run_bundle_command.sh       # Wraps validate / summary / deploy / run
-|       |-- seed_python_toolcache.sh    # Self-hosted agent Python workaround
-|       `-- resolve_prd_approvers.sh    # Parses APPROVERS for production gates
-```
-
----
-
-## Pipeline Stages
-
-| Stage | When it runs |
-|---|---|
-| `Validate` | PR builds only |
-| `BuildArtifact` | Non-PR builds from `main`, `v*` tags, or manual trigger |
-| `DeployDev` | `main` or any branch (manual trigger only), `environment == dev` |
-| `DeployVal` | `main` only, `environment == val` |
-| `DeployPrd` | `v*` tags only, after manual approval gate |
-
-Each deploy stage runs **validate → summary → deploy** in sequence before applying changes.
-
----
-
-## Authentication
-
-The framework authenticates to Databricks using `env-oidc` — no PAT tokens or stored secrets required.
-
-At runtime, the pipeline agent (running on the **Astellas centralized Managed DevOps Pool**) exchanges its Azure DevOps OIDC token for a short-lived Databricks token using a **service principal** configured with a federated identity credential in Databricks. Each region and environment has a dedicated service principal, and its credentials are stored in an Azure DevOps variable group:
-
-| Region | Variable groups |
-|---|---|
-| EU | `DBX_FND_EU_DEV`, `DBX_FND_EU_VAL`, `DBX_FND_EU_PRD` |
-| US | `DBX_FND_US_DEV`, `DBX_FND_US_VAL`, `DBX_FND_US_PRD` |
-
-Each variable group contains:
-
-- `DATABRICKS_HOST` — the workspace URL (e.g. `https://adb-xxx.azuredatabricks.net`)
-- `DATABRICKS_CLIENT_ID` — the service principal's application (client) ID
-
-The service principal must have a corresponding **federated identity credential** configured in Databricks, with the Azure DevOps OIDC issuer and subject matching the pipeline's identity.
-
----
-
-## Production Approvals
-
-Production approvers are read from the consumer repository `APPROVERS` file by `resolve_prd_approvers.sh`. The file supports three sections — only `# PRODUCTION DEPLOYMENT APPROVER(S)` section gates deployments:
-
-```
-# APPROVERS FILE RULES
-# - Add each approver on a separate line under the relevant section.
-# - Use individual Astellas email addresses only (example: A123456@astellas.com).
-# - Do not use groups, aliases, distribution lists, or @mentions.
-# - Keep section headers exactly as-is; pipeline automation parses them.
-
-# REQUIRED PULL REQUEST APPROVER(S)
-A1234567@astellas.com
-
-# OPTIONAL PULL REQUEST APPROVER(S)
-# A1234567@astellas.com
-
 # PRODUCTION DEPLOYMENT APPROVER(S)
-A1234567@astellas.com
 ```
+
+
