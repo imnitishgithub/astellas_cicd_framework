@@ -69,10 +69,10 @@ stages:
             set -euo pipefail
             echo "Installing PyYAML..."
             pip install pyyaml
-            echo "Current directory:"
-            pwd
-            echo "Listing repo files:"
-            ls -R
+            # echo "Current directory:"
+            # pwd
+            # echo "Listing repo files:"
+            # ls -R
             echo "Validating permissions in PROD target..."
             python << 'EOF'
             import yaml, sys, os            
@@ -86,15 +86,6 @@ stages:
                 sys.exit(1)
             with open(file_path) as f:
                 data = yaml.safe_load(f)
-            
-            # import os, yaml, sys
-            # file_path = "self/bundle/targets.yml"
-            # print("Trying to open:", file_path)
-            # if not os.path.exists(file_path):
-            #   print("File not found:", file_path)
-            #   sys.exit(1)
-            # with open("file_path") as f:
-            #   data = yaml.safe_load(f)
             prod = data.get("targets", {}).get("prd", {})
             forbidden = "CAN_MANAGE"
             def scan(node):
