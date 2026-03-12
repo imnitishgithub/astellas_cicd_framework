@@ -67,6 +67,8 @@ stages:
 
         - bash: |
             set -euo pipefail
+            echo "Installing PyYAML..."
+            pip install pyyaml
             echo "Validating permissions in PROD target..."
             python << 'EOF'
             import yaml, sys
