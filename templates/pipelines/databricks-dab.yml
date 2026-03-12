@@ -69,10 +69,6 @@ stages:
             set -euo pipefail
             echo "Installing PyYAML..."
             pip install pyyaml
-            # echo "Current directory:"
-            # pwd
-            # echo "Listing repo files:"
-            # ls -R
             echo "Validating permissions in PROD target..."
             python << 'EOF'
             import yaml, sys, os            
