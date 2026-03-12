@@ -75,14 +75,26 @@ stages:
             ls -R
             echo "Validating permissions in PROD target..."
             python << 'EOF'
-            import yaml, sys, os
-            file_path = "bundle/targets.yml"
-            print("Trying to open:", file_path)
-            if not os.path.exists(file_path):
-              print("❌ File not found:", file_path)
-              sys.exit(1)
-            with open("file_path") as f:
-              data = yaml.safe_load(f)
+            import yaml, sys, os            
+            file_path = None
+            for root, dirs, files in os.walk("."):
+                if "targets.yml" in files:
+                    file_path = os.path.join(root, "targets.yml")
+                    break
+            if not file_path:
+                print("❌ targets.yml not found")
+                sys.exit(1)
+            with open(file_path) as f:
+                data = yaml.safe_load(f)
+            
+            # import os, yaml, sys
+            # file_path = "self/bundle/targets.yml"
+            # print("Trying to open:", file_path)
+            # if not os.path.exists(file_path):
+            #   print("File not found:", file_path)
+            #   sys.exit(1)
+            # with open("file_path") as f:
+            #   data = yaml.safe_load(f)
             prod = data.get("targets", {}).get("prod", {})
             forbidden = "CAN_MANAGE"
             def scan(node):
