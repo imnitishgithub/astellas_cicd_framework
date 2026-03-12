@@ -1,6 +1,6 @@
 # Astellas CI/CD Framework
 
-Centralized Azure DevOps pipeline templates and helper scripts for Databricks Asset Bundle repos.
+Centralized Azure DevOps pipeline templates and helper scripts for Databricks repository workflows, including both bundle and Python-wheel release pipelines.
 
 ## Release and versioning
 
