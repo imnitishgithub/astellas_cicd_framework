@@ -133,18 +133,7 @@ The templates use OIDC-based Databricks auth (`DATABRICKS_AUTH_TYPE=env-oidc`), 
 | EU | `DBX_FND_EU_DEV`, `DBX_FND_EU_VAL`, `DBX_FND_EU_PRD` | DAB, Python wheel deploy |
 | US | `DBX_FND_US_DEV`, `DBX_FND_US_VAL`, `DBX_FND_US_PRD` | DAB, Python wheel deploy |
 
-Each variable group must provide:
 
-- `DATABRICKS_HOST`
-- `DATABRICKS_CLIENT_ID`
-- `SYSTEM_ACCESSTOKEN` (auto-provided by pipeline)
-
-`dbx` auth also uses the OIDC request URI exposed by the hosted ADO agent.
-
-### Pool and checkout requirements
-
-- Define `POOL_NAME` where templates expect a named agent pool in deploy stages.
-- Use `persistCredentials: true` where needed for tagging workflows.
 
 ## Production approval contract
 
@@ -154,20 +143,4 @@ For DAB production deployments, the approver list is read from consumer reposito
 ```text
 # PRODUCTION DEPLOYMENT APPROVER(S)
 ```
-
-The parser in `resolve_prd_approvers.sh`:
-
-- Reads only that section
-- Ignores blank lines and comment lines
-- Requires at least one valid entry
-- De-duplicates entries
-
-## Notes for current state
-
-- `feature/python_wheel_template` has already been merged into `main` and tagged as `v0.2.0`.
-- `main` now contains all current templates shown above.
-- Use this repo as the source of truth for stable pipeline contracts.
-
-For a full consumer example, see `databricks_repo_template`.
-
 
