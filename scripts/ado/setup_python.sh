@@ -1,15 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Workaround for UsePythonVersion/setup.sh failing with missing libpython on some self-hosted Ubuntu images.
-# Seeds the Azure Pipelines toolcache using actions/python-versions and exports the runtime linker path.
+# Sets up Python on self-hosted ADO agents.
+#
+# Phase 1 (always): Seed the Azure Pipelines toolcache so `python` is available.
+# Phase 2 (optional): Create a venv, install project dependencies, and prepend to PATH.
+#
+# Usage:
+#   setup_python.sh <tools_directory>                    # toolcache only
+#   setup_python.sh <tools_directory> <project_directory> # toolcache + venv
 
 tools_dir="${1:-${AGENT_TOOLSDIRECTORY:-}}"
-py_ver="${2:-3.11.14}"
-py_tag="${3:-3.11.14-18393181605}"
+project_dir="${2:-}"
+
+# ── Phase 1: Seed toolcache ───────────────────────────────────────────
+py_ver="3.11.14"
+py_tag="3.11.14-18393181605"
 
 if [ -z "$tools_dir" ]; then
-  echo "ERROR: agent tools directory not provided. Pass $(Agent.ToolsDirectory) as arg 1." >&2
+  echo "ERROR: agent tools directory not provided. Pass \$(Agent.ToolsDirectory) as arg 1." >&2
   exit 1
 fi
 
@@ -67,6 +76,28 @@ if [ ! -f "$tc_lib/$libpy" ]; then
   exit 1
 fi
 
-# Make the seeded python runnable in later tasks.
-echo "##vso[task.setvariable variable=LD_LIBRARY_PATH]$tc_lib${job_ld:+:$job_ld}"
+export LD_LIBRARY_PATH="$tc_lib${job_ld:+:$job_ld}"
+echo "##vso[task.setvariable variable=LD_LIBRARY_PATH]$LD_LIBRARY_PATH"
 echo "##vso[task.prependpath]${tc_root}/bin"
+export PATH="${tc_root}/bin:$PATH"
+echo "Python toolcache ready: ${tc_root}/bin/python"
+
+# ── Phase 2: Create venv ──────────────────────────────────────────────
+if [ -z "$project_dir" ]; then
+  exit 0
+fi
+
+if [ ! -d "$project_dir" ]; then
+  echo "ERROR: project directory does not exist: $project_dir" >&2
+  exit 1
+fi
+
+echo "Setting up venv in ${project_dir}"
+cd "$project_dir"
+python -V
+rm -rf .venv
+python -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e .
+echo "##vso[task.prependpath]$(pwd)/.venv/bin"
+echo "Python venv ready: $(pwd)/.venv"

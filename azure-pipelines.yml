@@ -1,0 +1,29 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-22.04
+
+stages:
+- stage: Validate
+  displayName: PR Validation
+  condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'))
+  jobs:
+    - job: ShellTests
+      displayName: Run shell script tests
+      steps:
+        - checkout: self
+          clean: true
+
+        - bash: |
+            set -euo pipefail
+            chmod +x tests/run_all.sh
+            tests/run_all.sh
+          displayName: Run framework tests

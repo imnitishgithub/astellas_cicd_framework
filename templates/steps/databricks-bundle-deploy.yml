@@ -20,20 +20,11 @@ steps:
 
 - bash: |
     set -euo pipefail
-    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/seed_python_toolcache.sh"
-    "$(Pipeline.Workspace)/s/framework/scripts/ado/seed_python_toolcache.sh" "$(Agent.ToolsDirectory)"
-  displayName: Ensure Python (toolcache)
-
-- bash: |
-    set -euo pipefail
-    python -V
-    rm -rf .venv
-    python -m venv .venv
-    .venv/bin/python -m pip install --upgrade pip
-    .venv/bin/python -m pip install -e "."
-    echo "##vso[task.prependpath]$(pwd)/.venv/bin"
-  workingDirectory: $(Pipeline.Workspace)/bundle_source
-  displayName: Setup Python venv (bundle)
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh" \
+      "$(Agent.ToolsDirectory)" \
+      "$(Pipeline.Workspace)/bundle_source"
+  displayName: Setup Python
 
 - bash: |
     set -euo pipefail

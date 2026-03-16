@@ -58,13 +58,6 @@ fi
 echo "Resolved PRD deployment approvers from ${approvers_path}:"
 echo "${prd_approvers}"
 
-escape_for_vso() {
-  local value="$1"
-  value="${value//'%'/'%25'}"
-  value="${value//$'\n'/'%0A'}"
-  value="${value//$'\r'/'%0D'}"
-  printf '%s' "${value}"
-}
-
-escaped="$(escape_for_vso "${prd_approvers}")"
-echo "##vso[task.setvariable variable=PRD_APPROVERS;isOutput=true]${escaped}"
+# ManualValidation@1 expects comma-separated approvers
+csv_approvers="$(echo "${prd_approvers}" | paste -sd, -)"
+echo "##vso[task.setvariable variable=PRD_APPROVERS;isOutput=true]${csv_approvers}"

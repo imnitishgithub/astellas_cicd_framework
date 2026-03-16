@@ -11,6 +11,10 @@ parameters:
   type: object
   default: []
 
+- name: projectPath
+  type: string
+  default: ''
+
 stages:
 - stage: Validate
   displayName: PR Validation
@@ -36,20 +40,11 @@ stages:
 
         - bash: |
             set -euo pipefail
-            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/seed_python_toolcache.sh"
-            "$(Pipeline.Workspace)/s/framework/scripts/ado/seed_python_toolcache.sh" "$(Agent.ToolsDirectory)"
-          displayName: Ensure Python (toolcache)
-
-        - bash: |
-            set -euo pipefail
-            python -V
-            rm -rf .venv
-            python -m venv .venv
-            .venv/bin/python -m pip install --upgrade pip
-            .venv/bin/python -m pip install -e .
-            echo "##vso[task.prependpath]$(pwd)/.venv/bin"
-          workingDirectory: $(Pipeline.Workspace)/s/self
-          displayName: Setup Python venv
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh" \
+              "$(Agent.ToolsDirectory)" \
+              "$(Pipeline.Workspace)/s/self/${{ parameters.projectPath }}"
+          displayName: Setup Python
 
         - bash: |
             set -euo pipefail
@@ -59,7 +54,7 @@ stages:
 
         - bash: |
             set -euo pipefail
-            BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
+            BUNDLE_DIR="$(Pipeline.Workspace)/s/self/${{ parameters.projectPath }}"
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
             "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "val" "${BUNDLE_DIR}"
           displayName: Bundle validate (val)
@@ -72,7 +67,7 @@ stages:
 
         - bash: |
             set -euo pipefail
-            BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
+            BUNDLE_DIR="$(Pipeline.Workspace)/s/self/${{ parameters.projectPath }}"
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
             "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" plan "val" "${BUNDLE_DIR}"
           displayName: Bundle plan (val)
@@ -83,22 +78,37 @@ stages:
             SYSTEM_ACCESSTOKEN: $(System.AccessToken)
             SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
 
-- stage: BuildArtifact
-  displayName: Build immutable source artifact
+- stage: PublishSource
+  displayName: Publish source artifact
   dependsOn: []
-  condition: |
-    and(
-      succeeded(),
-      ne(variables['Build.Reason'], 'PullRequest'),
-      or(
-        eq(variables['Build.SourceBranch'], 'refs/heads/main'),
-        startsWith(variables['Build.SourceBranch'], 'refs/tags/v'),
-        and(
-          eq('${{ parameters.environment }}', 'dev'),
-          eq(variables['Build.Reason'], 'Manual')
+  ${{ if eq(parameters.projectPath, '') }}:
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest'),
+        or(
+          eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+          startsWith(variables['Build.SourceBranch'], 'refs/tags/release/'),
+          and(
+            eq('${{ parameters.environment }}', 'dev'),
+            eq(variables['Build.Reason'], 'Manual')
+          )
         )
       )
-    )
+  ${{ else }}:
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest'),
+        or(
+          eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+          startsWith(variables['Build.SourceBranch'], 'refs/tags/release/${{ parameters.projectPath }}/'),
+          and(
+            eq('${{ parameters.environment }}', 'dev'),
+            eq(variables['Build.Reason'], 'Manual')
+          )
+        )
+      )
   jobs:
     - job: Build
       displayName: Publish source artifact
@@ -109,13 +119,13 @@ stages:
           clean: true
           path: s/self
 
-        - publish: $(Pipeline.Workspace)/s/self
+        - publish: $(Pipeline.Workspace)/s/self/${{ parameters.projectPath }}
           artifact: bundle_source
           displayName: Publish source artifact
 
 - stage: DeployDev
   displayName: Deploy to Dev
-  dependsOn: BuildArtifact
+  dependsOn: PublishSource
   condition: |
     and(
       succeeded(),
@@ -148,7 +158,7 @@ stages:
 
 - stage: DeployVal
   displayName: Deploy to Val
-  dependsOn: BuildArtifact
+  dependsOn: PublishSource
   condition: |
     and(
       succeeded(),
@@ -175,13 +185,21 @@ stages:
 
 - stage: DeployPrd
   displayName: Deploy to Prd
-  dependsOn: BuildArtifact
-  condition: |
-    and(
-      succeeded(),
-      ne(variables['Build.Reason'], 'PullRequest'),
-      startsWith(variables['Build.SourceBranch'], 'refs/tags/v')
-    )
+  dependsOn: PublishSource
+  ${{ if eq(parameters.projectPath, '') }}:
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest'),
+        startsWith(variables['Build.SourceBranch'], 'refs/tags/release/')
+      )
+  ${{ else }}:
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest'),
+        startsWith(variables['Build.SourceBranch'], 'refs/tags/release/${{ parameters.projectPath }}/')
+      )
   variables:
     - ${{ if eq(parameters.workspace, 'EU') }}:
       - group: DBX_FND_EU_PRD
@@ -195,6 +213,7 @@ stages:
       steps:
         - checkout: self
           clean: true
+          fetchTags: true
           path: s/self
 
         - checkout: cicdFramework
@@ -202,8 +221,25 @@ stages:
 
         - bash: |
             set -euo pipefail
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_release_tag.sh"
+            ARGS=("$(Build.SourceBranch)")
+            PROJECT_PATH="${{ parameters.projectPath }}"
+            if [[ -n "$PROJECT_PATH" ]]; then
+              ARGS+=("$PROJECT_PATH")
+            fi
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_release_tag.sh" "${ARGS[@]}"
+          displayName: Validate release tag format
+          workingDirectory: $(Pipeline.Workspace)/s/self
+
+        - bash: |
+            set -euo pipefail
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh"
-            "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh" "$(Pipeline.Workspace)/s/self"
+            APPROVERS_ARGS=("$(Pipeline.Workspace)/s/self")
+            PROJECT_PATH="${{ parameters.projectPath }}"
+            if [[ -n "$PROJECT_PATH" ]]; then
+              APPROVERS_ARGS+=("$(Pipeline.Workspace)/s/self/${PROJECT_PATH}/APPROVERS")
+            fi
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh" "${APPROVERS_ARGS[@]}"
           name: resolveApprovers
           displayName: Load PRD approvers from APPROVERS
 
