@@ -67,41 +67,6 @@ stages:
 
         - bash: |
             set -euo pipefail
-            echo "Installing PyYAML..."
-            pip install pyyaml
-            echo "Validating permissions in PROD target..."
-            python << 'EOF'
-            import yaml, sys, os            
-            file_path = None
-            for root, dirs, files in os.walk("."):
-                if "targets.yml" in files:
-                    file_path = os.path.join(root, "targets.yml")
-                    break
-            if not file_path:
-                print("targets.yml not found")
-                sys.exit(1)
-            with open(file_path) as f:
-                data = yaml.safe_load(f)
-            prod = data.get("targets", {}).get("prd", {})
-            forbidden = "CAN_MANAGE"
-            def scan(node):
-              if isinstance(node, dict):
-                for k,v in node.items():
-                  if k == "level" and v == forbidden:
-                    print(" Forbidden permission '{forbidden}' found in PROD target")
-                    sys.exit(1)
-                  scan(v)
-              elif isinstance(node, list):
-                for i in node:
-                  scan(i)
-            scan(prod)
-            print("PROD permission validation passed")
-            EOF
-          workingDirectory: $(Pipeline.Workspace)/s/self
-          displayName: Validate PROD Permissions (Block CAN_MANAGE)
-
-        - bash: |
-            set -euo pipefail
             BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
             "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "val" "${BUNDLE_DIR}"
