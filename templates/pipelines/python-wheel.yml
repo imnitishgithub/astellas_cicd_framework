@@ -95,15 +95,15 @@ stages:
           artifact: wheel_artifact
           displayName: Publish wheel artifact
 
-# ── Deploy ─────────────────────────────────────────────────────
-- stage: Deploy
-  displayName: Deploy wheel
+# ── Deploy Dev ─────────────────────────────────────────────────
+- stage: DeployDev
+  displayName: Deploy wheel (Dev)
   dependsOn: BuildArtifact
   condition: succeeded()
   jobs:
     - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_EU
-        displayName: Upload wheel (EU)
+        displayName: Upload wheel (EU Dev)
         variables:
           - group: DBX_FND_EU_DEV
         pool:
@@ -112,11 +112,11 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: EU
-              volumePath: ${{ parameters.volumePath }}
+              volumePath: ${{ parameters.volumePath }}_dev
 
     - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_US
-        displayName: Upload wheel (US)
+        displayName: Upload wheel (US Dev)
         variables:
           - group: DBX_FND_US_DEV
         pool:
@@ -125,12 +125,79 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: US
-              volumePath: ${{ parameters.volumePath }}
+              volumePath: ${{ parameters.volumePath }}_dev
+
+# ── Deploy Val ─────────────────────────────────────────────────
+- stage: DeployVal
+  displayName: Deploy wheel (Val)
+  dependsOn: BuildArtifact
+  condition: succeeded()
+  jobs:
+    - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_EU
+        displayName: Upload wheel (EU Val)
+        variables:
+          - group: DBX_FND_EU_VAL
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: EU
+              volumePath: ${{ parameters.volumePath }}_val
+
+    - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_US
+        displayName: Upload wheel (US Val)
+        variables:
+          - group: DBX_FND_US_VAL
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: US
+              volumePath: ${{ parameters.volumePath }}_val
+
+# ── Deploy Prd ─────────────────────────────────────────────────
+- stage: DeployPrd
+  displayName: Deploy wheel (Prd)
+  dependsOn: BuildArtifact
+  condition: succeeded()
+  jobs:
+    - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_EU
+        displayName: Upload wheel (EU Prd)
+        variables:
+          - group: DBX_FND_EU_PRD
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: EU
+              volumePath: ${{ parameters.volumePath }}_prd
+
+    - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_US
+        displayName: Upload wheel (US Prd)
+        variables:
+          - group: DBX_FND_US_PRD
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: US
+              volumePath: ${{ parameters.volumePath }}_prd
 
 # ── Tag Release ────────────────────────────────────────────────
 - stage: TagRelease
   displayName: Create release tag
-  dependsOn: Deploy
+  dependsOn:
+    - DeployDev
+    - DeployVal
+    - DeployPrd
   condition: |
     and(
       succeeded(),
