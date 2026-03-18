@@ -9,7 +9,7 @@ parameters:
 
 - name: volumePath
   type: string
-  default: /Volumes/platform_assets/library_management/python_wheels
+  default: library_management/python_wheels
 
 - name: runTests
   type: boolean
@@ -112,7 +112,7 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: EU
-              volumePath: ${{ parameters.volumePath }}_dev
+              volumePath: /Volumes/platform_assets_dev/${{ parameters.volumePath }}
 
     - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_US
@@ -125,7 +125,7 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: US
-              volumePath: ${{ parameters.volumePath }}_dev
+              volumePath: /Volumes/platform_assets_dev/${{ parameters.volumePath }}
 
 # ── Deploy Val ─────────────────────────────────────────────────
 - stage: DeployVal
@@ -144,7 +144,7 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: EU
-              volumePath: ${{ parameters.volumePath }}_val
+              volumePath: /Volumes/platform_assets_val/${{ parameters.volumePath }}
 
     - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_US
@@ -157,7 +157,7 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: US
-              volumePath: ${{ parameters.volumePath }}_val
+              volumePath: /Volumes/platform_assets_val/${{ parameters.volumePath }}
 
 # ── Deploy Prd ─────────────────────────────────────────────────
 - stage: DeployPrd
@@ -176,7 +176,7 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: EU
-              volumePath: ${{ parameters.volumePath }}_prd
+              volumePath: /Volumes/platform_assets_prd/${{ parameters.volumePath }}
 
     - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_US
@@ -189,7 +189,7 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: US
-              volumePath: ${{ parameters.volumePath }}_prd
+              volumePath: /Volumes/platform_assets_prd/${{ parameters.volumePath }}
 
 # ── Tag Release ────────────────────────────────────────────────
 - stage: TagRelease
