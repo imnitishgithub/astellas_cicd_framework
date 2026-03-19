@@ -161,13 +161,7 @@ stages:
       eq('${{ parameters.environment }}', 'val'),
       or(
         eq(variables['Build.SourceBranch'], 'refs/heads/main'),
-        and(
-          eq(variables['Build.Reason'], 'Manual'),
-          or(
-            contains(stageDependencies.PublishArtifact.Build.outputs['versionStep.WHEEL_VERSION'], 'beta'),
-            contains(stageDependencies.PublishArtifact.Build.outputs['versionStep.WHEEL_VERSION'], 'dev')
-          )
-        )
+        eq(variables['Build.Reason'], 'Manual')
       )
     )
   jobs:
