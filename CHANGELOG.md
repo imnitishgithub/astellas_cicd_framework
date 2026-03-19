@@ -3,6 +3,25 @@
 All notable changes to the CI/CD framework are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.4.0]
+
+### Added
+
+- `environment` parameter (`dev` | `val` | `prd`) to `python-wheel.yml` — mirrors `databricks-dab.yml` pattern
+- `DeployVal` stage: uploads wheel to `platform_assets_val`; gated to `main` branch or manual trigger
+- `DeployPrd` stage: uploads wheel to `platform_assets_prd`; gated to `main` branch with `ManualValidation` approval (reads `APPROVERS` file)
+- `versionStep` to extract wheel version from `pyproject.toml` within the pipeline
+
+### Changed
+
+- `BuildArtifact` stage renamed to `PublishArtifact`
+- Single `Deploy` stage split into `DeployDev`, `DeployVal`, `DeployPrd`
+- Volume paths constructed per-env inside the template: `platform_assets_{env}/<volumePath>`
+- `volumePath` parameter default changed from `/Volumes/platform_assets/library_management/python_wheels` to `library_management/python_wheels` (env prefix applied by template)
+- `TagRelease` stage skips pre-release versions (`beta`, `dev` in version string)
+- `TagRelease` stage now depends on all three deploy stages
+- Dropped unreliable `stageDependencies` output variable checks from stage conditions
+
 ## [v0.3.0]
 
 ### Added
@@ -70,6 +89,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Production deployment gating with `APPROVERS` file and `ManualValidation`
 - Helper scripts: `seed_python_toolcache.sh`, `install_databricks_cli.sh`, `run_bundle_command.sh`, `get_databricks_oidc_token.sh`
 
+[v0.4.0]: https://dev.azure.com/AstellasIT/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.3.0&targetVersion=GTv0.4.0
 [v0.3.0]: https://dev.azure.com/AstellasIT/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.2.0&targetVersion=GTv0.3.0
 [v0.2.0]: https://dev.azure.com/AstellasIT/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.1.2&targetVersion=GTv0.2.0
 [v0.1.2]: https://dev.azure.com/AstellasIT/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.1.1&targetVersion=GTv0.1.2
