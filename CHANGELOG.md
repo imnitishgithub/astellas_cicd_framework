@@ -8,19 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `environment` parameter (`dev` | `val` | `prd`) to `python-wheel.yml` — mirrors `databricks-dab.yml` pattern
-- `DeployVal` stage: uploads wheel to `platform_assets_val`; gated to `main` branch or manual trigger
-- `DeployPrd` stage: uploads wheel to `platform_assets_prd`; gated to `main` branch with `ManualValidation` approval (reads `APPROVERS` file)
-- `versionStep` to extract wheel version from `pyproject.toml` within the pipeline
+- `DeployVal` and `DeployPrd` stages with per-env volume targets (`platform_assets_val/prd`) and appropriate gates (`main`-only; prd requires `APPROVERS` approval)
 
 ### Changed
 
-- `BuildArtifact` stage renamed to `PublishArtifact`
-- Single `Deploy` stage split into `DeployDev`, `DeployVal`, `DeployPrd`
-- Volume paths constructed per-env inside the template: `platform_assets_{env}/<volumePath>`
-- `volumePath` parameter default changed from `/Volumes/platform_assets/library_management/python_wheels` to `library_management/python_wheels` (env prefix applied by template)
-- `TagRelease` stage skips pre-release versions (`beta`, `dev` in version string)
-- `TagRelease` stage now depends on all three deploy stages
-- Dropped unreliable `stageDependencies` output variable checks from stage conditions
+- `BuildArtifact` → `PublishArtifact`; single `Deploy` → `DeployDev` / `DeployVal` / `DeployPrd`
+- `volumePath` default is now the relative path only (`library_management/python_wheels`); env prefix prepended by template
+- `TagRelease` skips pre-release versions and depends on all three deploy stages
 
 ## [v0.3.0]
 
