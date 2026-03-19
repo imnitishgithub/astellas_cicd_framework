@@ -88,15 +88,20 @@ stages:
             set -euo pipefail
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/build_wheel.sh"
             "$(Pipeline.Workspace)/s/framework/scripts/ado/build_wheel.sh" "$(Pipeline.Workspace)/s/self"
-            VERSION=$(grep -oP 'version\s*=\s*"\K[^"]+' "$(Pipeline.Workspace)/s/self/pyproject.toml")
+          name: buildStep
+          displayName: Build wheel
+
+        - bash: |
+            set -euo pipefail
+            VERSION=$(grep -oP '^version\s*=\s*"\K[^"]+' "$(Pipeline.Workspace)/s/self/pyproject.toml" | head -1)
             if [[ -z "$VERSION" ]]; then
               echo "##[error]Could not extract version from pyproject.toml"
               exit 1
             fi
             echo "Wheel version: $VERSION"
             echo "##vso[task.setvariable variable=WHEEL_VERSION;isoutput=true]$VERSION"
-          name: buildStep
-          displayName: Build wheel
+          name: versionStep
+          displayName: Extract wheel version
 
         - publish: $(Pipeline.Workspace)/s/self/dist
           artifact: wheel_artifact
@@ -146,8 +151,8 @@ stages:
         and(
           eq(variables['Build.Reason'], 'Manual'),
           or(
-            contains(stageDependencies.PublishArtifact.Build.outputs['buildStep.WHEEL_VERSION'], 'beta'),
-            contains(stageDependencies.PublishArtifact.Build.outputs['buildStep.WHEEL_VERSION'], 'dev')
+            contains(stageDependencies.PublishArtifact.Build.outputs['versionStep.WHEEL_VERSION'], 'beta'),
+            contains(stageDependencies.PublishArtifact.Build.outputs['versionStep.WHEEL_VERSION'], 'dev')
           )
         )
       )
@@ -189,8 +194,8 @@ stages:
       eq(variables['Build.SourceBranch'], 'refs/heads/main'),
       not(
         or(
-          contains(stageDependencies.PublishArtifact.Build.outputs['buildStep.WHEEL_VERSION'], 'beta'),
-          contains(stageDependencies.PublishArtifact.Build.outputs['buildStep.WHEEL_VERSION'], 'dev')
+          contains(stageDependencies.PublishArtifact.Build.outputs['versionStep.WHEEL_VERSION'], 'beta'),
+          contains(stageDependencies.PublishArtifact.Build.outputs['versionStep.WHEEL_VERSION'], 'dev')
         )
       )
     )
