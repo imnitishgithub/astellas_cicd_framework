@@ -1,4 +1,12 @@
 parameters:
+- name: environment
+  type: string
+  default: dev
+  values:
+    - dev
+    - val
+    - prd
+
 - name: workspace
   type: string
   default: ALL
@@ -111,7 +119,11 @@ stages:
 - stage: DeployDev
   displayName: Deploy wheel (Dev)
   dependsOn: PublishArtifact
-  condition: succeeded()
+  condition: |
+    and(
+      succeeded(),
+      eq('${{ parameters.environment }}', 'dev')
+    )
   jobs:
     - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_EU
@@ -146,6 +158,7 @@ stages:
   condition: |
     and(
       succeeded(),
+      eq('${{ parameters.environment }}', 'val'),
       or(
         eq(variables['Build.SourceBranch'], 'refs/heads/main'),
         and(
@@ -191,13 +204,8 @@ stages:
   condition: |
     and(
       succeeded(),
-      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
-      not(
-        or(
-          contains(stageDependencies.PublishArtifact.Build.outputs['versionStep.WHEEL_VERSION'], 'beta'),
-          contains(stageDependencies.PublishArtifact.Build.outputs['versionStep.WHEEL_VERSION'], 'dev')
-        )
-      )
+      eq('${{ parameters.environment }}', 'prd'),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
     )
   jobs:
     - job: ResolvePrdApprovers
