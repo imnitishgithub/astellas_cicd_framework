@@ -4,7 +4,7 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 
 ## Release and versioning
 
-- **Current stable release:** `v0.3.0`
+- **Current stable release:** `v0.4.0`
 - Framework changes should be consumed by pinning a release tag (example below).
 - Production deployments (DAB) are tag-driven by `release/*` refs (calver, e.g. `release/20260301.1`).
 
@@ -48,7 +48,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.3.0
+      ref: refs/tags/v0.4.0
 ```
 
 Then extend the required template under `extends`.
@@ -63,7 +63,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.3.0
+      ref: refs/tags/v0.4.0
 
 extends:
   template: templates/pipelines/databricks-dab.yml@cicdFramework
@@ -83,14 +83,15 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.3.0
+      ref: refs/tags/v0.4.0
 
 extends:
   template: templates/pipelines/python-wheel.yml@cicdFramework
   parameters:
+    environment: dev        # dev | val | prd
     workspace: ALL          # EU | US | ALL
     runTests: true
-    volumePath: /Volumes/platform_assets/library_management/python_wheels
+    volumePath: library_management/python_wheels
 ```
 
 
@@ -132,16 +133,19 @@ When `projectPath` is set (e.g. `alpha`), the template scopes all paths and tag 
 
 **Parameters**
 
+- `environment` (`dev` | `val` | `prd`) default `dev`
 - `workspace` (`EU` | `US` | `ALL`) default `ALL`
-- `volumePath` (string) default `/Volumes/platform_assets/library_management/python_wheels`
+- `volumePath` (string) default `library_management/python_wheels` — env prefix (`platform_assets_{env}`) is prepended by the template
 - `runTests` (boolean) default `true`
 
 **Stage flow**
 
 1. `Validate` builds wheel and optionally runs tests on PRs.
-2. `BuildArtifact` builds and publishes `wheel_artifact` on non-PR `main` or manual runs.
-3. `Deploy` uploads to Databricks volume per workspace (`EU`, `US`, or both).
-4. `TagRelease` checks `pyproject.toml` and creates `v<version>` on `main` when available.
+2. `PublishArtifact` builds and publishes `wheel_artifact` on non-PR `main` or manual runs.
+3. `DeployDev` uploads to `platform_assets_dev` when `environment == 'dev'`.
+4. `DeployVal` uploads to `platform_assets_val` when `environment == 'val'` and source is `main` or manual.
+5. `DeployPrd` uploads to `platform_assets_prd` when `environment == 'prd'` and source is `main`; requires manual approval via `APPROVERS` file.
+6. `TagRelease` checks `pyproject.toml` and creates `v<version>` tag; skipped for pre-release versions (`beta`, `dev`).
 
 ## Environment variables / permissions required
 

@@ -3,6 +3,19 @@
 All notable changes to the CI/CD framework are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.4.0]
+
+### Added
+
+- `environment` parameter (`dev` | `val` | `prd`) to `python-wheel.yml` — mirrors `databricks-dab.yml` pattern
+- `DeployVal` and `DeployPrd` stages with per-env volume targets (`platform_assets_val/prd`) and appropriate gates (`main`-only; prd requires `APPROVERS` approval)
+
+### Changed
+
+- `BuildArtifact` → `PublishArtifact`; single `Deploy` → `DeployDev` / `DeployVal` / `DeployPrd`
+- `volumePath` default is now the relative path only (`library_management/python_wheels`); env prefix prepended by template
+- `TagRelease` skips pre-release versions and depends on all three deploy stages
+
 ## [v0.3.0]
 
 ### Added
@@ -70,6 +83,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Production deployment gating with `APPROVERS` file and `ManualValidation`
 - Helper scripts: `seed_python_toolcache.sh`, `install_databricks_cli.sh`, `run_bundle_command.sh`, `get_databricks_oidc_token.sh`
 
+[v0.4.0]: https://dev.azure.com/AstellasIT/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.3.0&targetVersion=GTv0.4.0
 [v0.3.0]: https://dev.azure.com/AstellasIT/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.2.0&targetVersion=GTv0.3.0
 [v0.2.0]: https://dev.azure.com/AstellasIT/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.1.2&targetVersion=GTv0.2.0
 [v0.1.2]: https://dev.azure.com/AstellasIT/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.1.1&targetVersion=GTv0.1.2

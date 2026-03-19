@@ -1,4 +1,12 @@
 parameters:
+- name: environment
+  type: string
+  default: dev
+  values:
+    - dev
+    - val
+    - prd
+
 - name: workspace
   type: string
   default: ALL
@@ -9,7 +17,7 @@ parameters:
 
 - name: volumePath
   type: string
-  default: /Volumes/platform_assets/library_management/python_wheels
+  default: library_management/python_wheels
 
 - name: runTests
   type: boolean
@@ -54,9 +62,9 @@ stages:
               exit $rc
             displayName: Run tests
 
-# ── Build Artifact ─────────────────────────────────────────────
-- stage: BuildArtifact
-  displayName: Build wheel artifact
+# ── Publish Artifact ───────────────────────────────────────────
+- stage: PublishArtifact
+  displayName: Build and publish wheel artifact
   dependsOn: []
   condition: |
     and(
@@ -91,19 +99,35 @@ stages:
           name: buildStep
           displayName: Build wheel
 
+        - bash: |
+            set -euo pipefail
+            VERSION=$(grep -oP '^version\s*=\s*"\K[^"]+' "$(Pipeline.Workspace)/s/self/pyproject.toml" | head -1)
+            if [[ -z "$VERSION" ]]; then
+              echo "##[error]Could not extract version from pyproject.toml"
+              exit 1
+            fi
+            echo "Wheel version: $VERSION"
+            echo "##vso[task.setvariable variable=WHEEL_VERSION;isoutput=true]$VERSION"
+          name: versionStep
+          displayName: Extract wheel version
+
         - publish: $(Pipeline.Workspace)/s/self/dist
           artifact: wheel_artifact
           displayName: Publish wheel artifact
 
-# ── Deploy ─────────────────────────────────────────────────────
-- stage: Deploy
-  displayName: Deploy wheel
-  dependsOn: BuildArtifact
-  condition: succeeded()
+# ── Deploy Dev ─────────────────────────────────────────────────
+- stage: DeployDev
+  displayName: Deploy wheel (Dev)
+  dependsOn: PublishArtifact
+  condition: |
+    and(
+      succeeded(),
+      eq('${{ parameters.environment }}', 'dev')
+    )
   jobs:
     - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_EU
-        displayName: Upload wheel (EU)
+        displayName: Upload wheel (EU Dev)
         variables:
           - group: DBX_FND_EU_DEV
         pool:
@@ -112,11 +136,11 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: EU
-              volumePath: ${{ parameters.volumePath }}
+              volumePath: /Volumes/platform_assets_dev/${{ parameters.volumePath }}
 
     - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_US
-        displayName: Upload wheel (US)
+        displayName: Upload wheel (US Dev)
         variables:
           - group: DBX_FND_US_DEV
         pool:
@@ -125,12 +149,127 @@ stages:
           - template: ../steps/python-wheel-deploy.yml
             parameters:
               stageLabel: US
-              volumePath: ${{ parameters.volumePath }}
+              volumePath: /Volumes/platform_assets_dev/${{ parameters.volumePath }}
+
+# ── Deploy Val ─────────────────────────────────────────────────
+- stage: DeployVal
+  displayName: Deploy wheel (Val)
+  dependsOn: PublishArtifact
+  condition: |
+    and(
+      succeeded(),
+      eq('${{ parameters.environment }}', 'val'),
+      or(
+        eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+        eq(variables['Build.Reason'], 'Manual')
+      )
+    )
+  jobs:
+    - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_EU
+        displayName: Upload wheel (EU Val)
+        variables:
+          - group: DBX_FND_EU_VAL
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: EU
+              volumePath: /Volumes/platform_assets_val/${{ parameters.volumePath }}
+
+    - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_US
+        displayName: Upload wheel (US Val)
+        variables:
+          - group: DBX_FND_US_VAL
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: US
+              volumePath: /Volumes/platform_assets_val/${{ parameters.volumePath }}
+
+# ── Deploy Prd ─────────────────────────────────────────────────
+- stage: DeployPrd
+  displayName: Deploy wheel (Prd)
+  dependsOn: PublishArtifact
+  condition: |
+    and(
+      succeeded(),
+      eq('${{ parameters.environment }}', 'prd'),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    )
+  jobs:
+    - job: ResolvePrdApprovers
+      displayName: Resolve PRD approvers from APPROVERS
+      pool:
+        vmImage: ubuntu-22.04
+      steps:
+        - checkout: self
+          clean: true
+          path: s/self
+
+        - checkout: cicdFramework
+          path: s/framework
+
+        - bash: |
+            set -euo pipefail
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh" "$(Pipeline.Workspace)/s/self"
+          name: resolveApprovers
+          displayName: Load PRD approvers from APPROVERS
+
+    - job: PrdApproval
+      displayName: Approve Deployment (Production Only)
+      dependsOn: ResolvePrdApprovers
+      variables:
+        PRD_APPROVERS: $[ dependencies.ResolvePrdApprovers.outputs['resolveApprovers.PRD_APPROVERS'] ]
+      pool: server
+      steps:
+        - task: ManualValidation@1
+          displayName: Approve production deployment
+          inputs:
+            notifyUsers: $(PRD_APPROVERS)
+            approvers: $(PRD_APPROVERS)
+            onTimeout: reject
+
+    - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_EU
+        displayName: Upload wheel (EU Prd)
+        dependsOn: PrdApproval
+        variables:
+          - group: DBX_FND_EU_PRD
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: EU
+              volumePath: /Volumes/platform_assets_prd/${{ parameters.volumePath }}
+
+    - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
+      - job: Deploy_US
+        displayName: Upload wheel (US Prd)
+        dependsOn: PrdApproval
+        variables:
+          - group: DBX_FND_US_PRD
+        pool:
+          name: $(POOL_NAME)
+        steps:
+          - template: ../steps/python-wheel-deploy.yml
+            parameters:
+              stageLabel: US
+              volumePath: /Volumes/platform_assets_prd/${{ parameters.volumePath }}
 
 # ── Tag Release ────────────────────────────────────────────────
 - stage: TagRelease
   displayName: Create release tag
-  dependsOn: Deploy
+  dependsOn:
+    - DeployDev
+    - DeployVal
+    - DeployPrd
   condition: |
     and(
       succeeded(),
@@ -152,6 +291,10 @@ stages:
             if [[ -z "$VERSION" ]]; then
               echo "##[error]Could not extract version from pyproject.toml"
               exit 1
+            fi
+            if [[ "$VERSION" =~ (beta|dev) ]]; then
+              echo "Pre-release version ($VERSION), skipping tag creation"
+              exit 0
             fi
             TAG="v${VERSION}"
             if git ls-remote --tags origin "refs/tags/${TAG}" | grep -q "${TAG}"; then
