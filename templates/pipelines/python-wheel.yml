@@ -54,9 +54,9 @@ stages:
               exit $rc
             displayName: Run tests
 
-# ── Build Artifact ─────────────────────────────────────────────
-- stage: BuildArtifact
-  displayName: Build wheel artifact
+# ── Publish Artifact ───────────────────────────────────────────
+- stage: PublishArtifact
+  displayName: Build and publish wheel artifact
   dependsOn: []
   condition: |
     and(
@@ -88,6 +88,13 @@ stages:
             set -euo pipefail
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/build_wheel.sh"
             "$(Pipeline.Workspace)/s/framework/scripts/ado/build_wheel.sh" "$(Pipeline.Workspace)/s/self"
+            VERSION=$(grep -oP 'version\s*=\s*"\K[^"]+' "$(Pipeline.Workspace)/s/self/pyproject.toml")
+            if [[ -z "$VERSION" ]]; then
+              echo "##[error]Could not extract version from pyproject.toml"
+              exit 1
+            fi
+            echo "Wheel version: $VERSION"
+            echo "##vso[task.setvariable variable=WHEEL_VERSION;isoutput=true]$VERSION"
           name: buildStep
           displayName: Build wheel
 
@@ -98,7 +105,7 @@ stages:
 # ── Deploy Dev ─────────────────────────────────────────────────
 - stage: DeployDev
   displayName: Deploy wheel (Dev)
-  dependsOn: BuildArtifact
+  dependsOn: PublishArtifact
   condition: succeeded()
   jobs:
     - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
@@ -130,8 +137,21 @@ stages:
 # ── Deploy Val ─────────────────────────────────────────────────
 - stage: DeployVal
   displayName: Deploy wheel (Val)
-  dependsOn: BuildArtifact
-  condition: succeeded()
+  dependsOn: PublishArtifact
+  condition: |
+    and(
+      succeeded(),
+      or(
+        eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+        and(
+          eq(variables['Build.Reason'], 'Manual'),
+          or(
+            contains(stageDependencies.PublishArtifact.Build.outputs['buildStep.WHEEL_VERSION'], 'beta'),
+            contains(stageDependencies.PublishArtifact.Build.outputs['buildStep.WHEEL_VERSION'], 'dev')
+          )
+        )
+      )
+    )
   jobs:
     - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_EU
@@ -162,12 +182,56 @@ stages:
 # ── Deploy Prd ─────────────────────────────────────────────────
 - stage: DeployPrd
   displayName: Deploy wheel (Prd)
-  dependsOn: BuildArtifact
-  condition: succeeded()
+  dependsOn: PublishArtifact
+  condition: |
+    and(
+      succeeded(),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+      not(
+        or(
+          contains(stageDependencies.PublishArtifact.Build.outputs['buildStep.WHEEL_VERSION'], 'beta'),
+          contains(stageDependencies.PublishArtifact.Build.outputs['buildStep.WHEEL_VERSION'], 'dev')
+        )
+      )
+    )
   jobs:
+    - job: ResolvePrdApprovers
+      displayName: Resolve PRD approvers from APPROVERS
+      pool:
+        vmImage: ubuntu-22.04
+      steps:
+        - checkout: self
+          clean: true
+          path: s/self
+
+        - checkout: cicdFramework
+          path: s/framework
+
+        - bash: |
+            set -euo pipefail
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh" "$(Pipeline.Workspace)/s/self"
+          name: resolveApprovers
+          displayName: Load PRD approvers from APPROVERS
+
+    - job: PrdApproval
+      displayName: Approve Deployment (Production Only)
+      dependsOn: ResolvePrdApprovers
+      variables:
+        PRD_APPROVERS: $[ dependencies.ResolvePrdApprovers.outputs['resolveApprovers.PRD_APPROVERS'] ]
+      pool: server
+      steps:
+        - task: ManualValidation@1
+          displayName: Approve production deployment
+          inputs:
+            notifyUsers: $(PRD_APPROVERS)
+            approvers: $(PRD_APPROVERS)
+            onTimeout: reject
+
     - ${{ if or(eq(parameters.workspace, 'EU'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_EU
         displayName: Upload wheel (EU Prd)
+        dependsOn: PrdApproval
         variables:
           - group: DBX_FND_EU_PRD
         pool:
@@ -181,6 +245,7 @@ stages:
     - ${{ if or(eq(parameters.workspace, 'US'), eq(parameters.workspace, 'ALL')) }}:
       - job: Deploy_US
         displayName: Upload wheel (US Prd)
+        dependsOn: PrdApproval
         variables:
           - group: DBX_FND_US_PRD
         pool:
@@ -219,6 +284,10 @@ stages:
             if [[ -z "$VERSION" ]]; then
               echo "##[error]Could not extract version from pyproject.toml"
               exit 1
+            fi
+            if [[ "$VERSION" =~ (beta|dev) ]]; then
+              echo "Pre-release version ($VERSION), skipping tag creation"
+              exit 0
             fi
             TAG="v${VERSION}"
             if git ls-remote --tags origin "refs/tags/${TAG}" | grep -q "${TAG}"; then
