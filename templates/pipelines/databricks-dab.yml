@@ -158,7 +158,7 @@ stages:
       - group: ${{ parameters.variableGroupName }}
     - ${{ elseif eq(parameters.workspace, 'EU') }}:
       - group: DBX_FND_EU_DEV
-    - ${{ else eq(parameters.workspace, 'US') }}:
+    - ${{ else }}:
       - group: DBX_FND_US_DEV
   jobs:
     - job: DeployDev
@@ -187,7 +187,7 @@ stages:
       - group: ${{ parameters.variableGroupName }}
     - ${{ elseif eq(parameters.workspace, 'EU') }}:
       - group: DBX_FND_EU_VAL
-    - ${{ else eq(parameters.workspace, 'US') }}:
+    - ${{ else }}:
       - group: DBX_FND_US_VAL
   jobs:
     - job: DeployVal
@@ -223,7 +223,7 @@ stages:
       - group: ${{ parameters.variableGroupName }}
     - ${{ elseif eq(parameters.workspace, 'EU') }}:
       - group: DBX_FND_EU_PRD
-    - ${{ else eq(parameters.workspace, 'US') }}:
+    - ${{ else }}:
       - group: DBX_FND_US_PRD
   jobs:
     - job: ResolvePrdApprovers
