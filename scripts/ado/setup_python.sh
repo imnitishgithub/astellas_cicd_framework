@@ -14,8 +14,8 @@ tools_dir="${1:-${AGENT_TOOLSDIRECTORY:-}}"
 project_dir="${2:-}"
 
 # ── Phase 1: Seed toolcache ───────────────────────────────────────────
-py_ver="3.12"
-py_tag="3.12.10-14343898437"
+py_ver="3.12.13"
+py_tag="3.12.13-22652080177"
 
 if [ -z "$tools_dir" ]; then
   echo "ERROR: agent tools directory not provided. Pass \$(Agent.ToolsDirectory) as arg 1." >&2
@@ -32,7 +32,7 @@ if [ -f /etc/os-release ]; then
 fi
 case "$os_id" in
   20.04|22.04|24.04) platform="linux-${os_id}-x64" ;;
-  *) platform="linux-24.04-x64" ;;
+  *) platform="linux-22.04-arm64" ;;
 esac
 
 py_mm="${py_ver%.*}"
@@ -50,6 +50,7 @@ if [ ! -f "$tc_complete" ]; then
   trap 'rm -rf "$tmp"' EXIT
 
   url="https://github.com/actions/python-versions/releases/download/${py_tag}/python-${py_ver}-${platform}.tar.gz"
+  # https://github.com/actions/python-versions/releases/download/3.12.13-22652080177/python-3.12.13-linux-22.04-arm64.tar.gz
   curl -fsSL "$url" -o "$tmp/python.tgz"
   tar xzf "$tmp/python.tgz" -C "$tmp"
 
