@@ -14,8 +14,8 @@ tools_dir="${1:-${AGENT_TOOLSDIRECTORY:-}}"
 project_dir="${2:-}"
 
 # ── Phase 1: Seed toolcache ───────────────────────────────────────────
-py_ver="3.11.14"
-py_tag="3.11.14-18393181605"
+py_ver="3.12"
+py_tag="3.12.10-14343898437"
 
 if [ -z "$tools_dir" ]; then
   echo "ERROR: agent tools directory not provided. Pass \$(Agent.ToolsDirectory) as arg 1." >&2
