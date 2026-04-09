@@ -4,7 +4,7 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 
 ## Release and versioning
 
-- **Current stable release:** `v0.4.0`
+- **Current stable release:** `v0.5.0`
 - Framework changes should be consumed by pinning a release tag (example below).
 - Production deployments (DAB) are tag-driven by `release/*` refs (calver, e.g. `release/20260301.1`).
 
@@ -48,7 +48,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.4.0
+      ref: refs/tags/v0.5.0
 ```
 
 Then extend the required template under `extends`.
@@ -63,7 +63,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.4.0
+      ref: refs/tags/v0.5.0
 
 extends:
   template: templates/pipelines/databricks-dab.yml@cicdFramework
@@ -83,7 +83,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.4.0
+      ref: refs/tags/v0.5.0
 
 extends:
   template: templates/pipelines/python-wheel.yml@cicdFramework
@@ -105,6 +105,7 @@ extends:
 - `environment` (`dev` | `val` | `prd`) default `dev`
 - `bundleRunJobNames` (list) default `[]`
 - `projectPath` (string) default `''` — set to a subfolder name for multi-project repos
+- `databricksClientId` (string) default `''` - per-project Databricks SP application ID; overrides `DATABRICKS_CLIENT_ID` from the variable group when set
 
 **Stage flow**
 
