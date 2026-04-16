@@ -74,7 +74,7 @@ bundle_var_args=(--var="service_principal_name=${DATABRICKS_CLIENT_ID}")
 
 case "${command_name}" in
   validate)
-    run_databricks bundle validate -t "${target}" "${bundle_var_args[@]}"
+    run_databricks bundle validate -t "${target}" "${bundle_var_args[@]}" -o json > "bundle_validate_${target}.json"
     ;;
 
   plan)
