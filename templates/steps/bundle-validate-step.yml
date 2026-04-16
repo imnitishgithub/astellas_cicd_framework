@@ -1,0 +1,65 @@
+parameters:
+- name: target
+  type: string
+  default: dev
+
+- name: stageLabel
+  type: string
+  default: dev
+
+- name: bundleRunJobNames
+  type: object
+  default: []
+
+- name: projectPath
+  type: string
+  default: ''
+
+- name: checkPermissions
+  type: boolean
+  default: false
+
+steps:
+- checkout: self
+  clean: true
+  persistCredentials: true
+  path: s/self
+
+- checkout: cicdFramework
+  path: s/framework
+
+- bash: |
+    set -euo pipefail
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh" \
+      "$(Agent.ToolsDirectory)" \
+      "$(Pipeline.Workspace)/s/self/${{ parameters.projectPath }}"
+  displayName: Setup Python
+
+- bash: |
+    set -euo pipefail
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+  displayName: Install Databricks CLI
+
+- bash: |
+    set -euo pipefail
+    BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{parameters.target}}" "${BUNDLE_DIR}"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" plan "${{parameters.target}}" "${BUNDLE_DIR}"
+  displayName: Validate and plan (${{ parameters.stageLabel }})
+  env:
+    DATABRICKS_AUTH_TYPE: env-oidc
+    DATABRICKS_HOST: $(DATABRICKS_HOST)
+    DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+
+
+- ${{ if eq(parameters.checkPermissions, true) }}:
+  - bash: |
+      python $(Pipeline.Workspace)/s/framework/scripts/ado/validate_bundle_permissions.py bundle_validate_${{parameters.target}}.json
+    workingDirectory: $(Pipeline.Workspace)/s/self
+    displayName: 'Validate bundle permissions'
+    
