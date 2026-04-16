@@ -3,6 +3,15 @@
 All notable changes to the CI/CD framework are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.6.0] - 2026-04-16
+
+### Added
+
+- Export `pipeline.workspcae` as json format in `run_bundle_command.sh`, which scan all the environments if any can_manage is available in the `target.yml`
+- Added a helper script `validate_bundle_permissions.py` to check `can_manage` permissions across individual environments..  
+- Added separate jobs in `databricks-dab.yml`to validate, which allows to check the permission on the val and prod environments
+- Added `bundle-validate-step.yml` to run validation jobs for each environment separately
+
 ## [v0.5.0] - 2026-04-09
 
 ### Added
