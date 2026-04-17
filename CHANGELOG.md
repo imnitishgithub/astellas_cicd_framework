@@ -5,12 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [v0.6.0] - 2026-04-16
 
-### Added
+### Added                                                                  
 
-- Export `pipeline.workspcae` as json format in `run_bundle_command.sh`, which scan all the environments if any can_manage is available in the `target.yml`
-- Added a helper script `validate_bundle_permissions.py` to check `can_manage` permissions across individual environments..  
-- Added separate jobs in `databricks-dab.yml`to validate, which allows to check the permission on the val and prod environments
-- Added `bundle-validate-step.yml` to run validation jobs for each environment separately
+- Per-env validation jobs (`ValidateDev`, `ValidateVal`, `ValidatePrd`) in `databricks-dab.yml`
+- `templates/steps/bundle-validate-step.yml` step template: runs `bundle validate` + `bundle plan`
+- `scripts/ado/validate_bundle_permissions.py`: blocks user/group `CAN_MANAGE` on val/prd, allows SP `CAN_MANAGE`
+ 
+### Changed
+
+- `run_bundle_command.sh`: `validate` outputs `bundle_validate_<target>.json`, consumed by the permission check
 
 ## [v0.5.0] - 2026-04-09
 
@@ -98,6 +101,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Production deployment gating with `APPROVERS` file and `ManualValidation`
 - Helper scripts: `seed_python_toolcache.sh`, `install_databricks_cli.sh`, `run_bundle_command.sh`, `get_databricks_oidc_token.sh`
 
+[v0.6.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.5.0&targetVersion=GTv0.6.0
 [v0.5.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.4.0&targetVersion=GTv0.5.0
 [v0.4.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.3.0&targetVersion=GTv0.4.0
 [v0.3.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.2.0&targetVersion=GTv0.3.0
