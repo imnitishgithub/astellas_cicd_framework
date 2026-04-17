@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - `run_bundle_command.sh`: `validate` outputs `bundle_validate_<target>.json`, consumed by the permission check
+- Pin Databricks CLI to `v0.297.2`
 
 ## [v0.5.0] - 2026-04-09
 

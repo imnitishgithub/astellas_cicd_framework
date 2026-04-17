@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+DATABRICKS_CLI_VERSION="0.297.2"
+
 # If Databricks CLI was installed previously to $HOME/bin, ensure it's discoverable.
 # (Some environments don't include $HOME/bin in PATH by default.)
 if [ -d "${HOME}/bin" ]; then
@@ -37,11 +39,11 @@ if ! command -v databricks >/dev/null 2>&1; then
   # federated_governance/data_contracts deploy scripts). Fallback to a user-writable
   # install when sudo isn't available.
   if command -v sudo >/dev/null 2>&1; then
-    curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sudo sh
+    curl -fsSL "https://raw.githubusercontent.com/databricks/setup-cli/v${DATABRICKS_CLI_VERSION}/install.sh" | sudo sh
   else
     # The upstream install script switches to $HOME/bin when DATABRICKS_RUNTIME_VERSION is set.
     export DATABRICKS_RUNTIME_VERSION="${DATABRICKS_RUNTIME_VERSION:-0}"
-    curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+    curl -fsSL "https://raw.githubusercontent.com/databricks/setup-cli/v${DATABRICKS_CLI_VERSION}/install.sh" | sh
 
     if [ -d "${HOME}/bin" ]; then
       echo "##vso[task.prependpath]${HOME}/bin"
