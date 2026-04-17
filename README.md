@@ -4,7 +4,7 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 
 ## Release and versioning
 
-- **Current stable release:** `v0.5.0`
+- **Current stable release:** `v0.6.0`
 - Framework changes should be consumed by pinning a release tag (example below).
 - Production deployments (DAB) are tag-driven by `release/*` refs (calver, e.g. `release/20260301.1`).
 
@@ -17,6 +17,7 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 |   |   |-- databricks-dab.yml     # Databricks Asset Bundle deployment pipeline
 |   |   `-- python-wheel.yml       # Python wheel build/deploy pipeline
 |   `-- steps/
+        |-- bundle-validate-step.yml     # Validate the bundle
 |       |-- databricks-bundle-deploy.yml # Shared bundle deploy + post-deploy jobs
 |       `-- python-wheel-deploy.yml      # Upload wheel to Databricks Volume
 |-- scripts/
@@ -28,6 +29,7 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 |       |-- run_bundle_command.sh       # Wrapper for validate/summary/deploy/run
 |       |-- setup_python.sh             # Setup Python (toolcache + optional venv)
 |       |-- upload_wheel.sh             # Upload wheel artifact to Databricks volume
+        |-- validate_bundle_permissions.py # Validate CAN_MANAGE permission
 |       `-- validate_release_tag.sh    # Validate calver release tag format + ordering
 |-- tests/
 |   |-- run_all.sh                     # Test runner
@@ -48,7 +50,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.5.0
+      ref: refs/tags/v0.6.0
 ```
 
 Then extend the required template under `extends`.
@@ -63,14 +65,13 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.5.0
+      ref: refs/tags/v0.6.0
 
 extends:
   template: templates/pipelines/databricks-dab.yml@cicdFramework
   parameters:
     workspace: EU            # EU | US
     environment: dev         # dev | val | prd
-    projectPath: ''          # optional — set for multi-project repos (e.g. 'alpha')
     bundleRunJobNames:
       - my_post_deploy_job   # optional
 ```
@@ -83,7 +84,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.5.0
+      ref: refs/tags/v0.6.0
 
 extends:
   template: templates/pipelines/python-wheel.yml@cicdFramework
@@ -94,7 +95,6 @@ extends:
     volumePath: library_management/python_wheels
 ```
 
-
 ## Template behavior
 
 ### `templates/pipelines/databricks-dab.yml`
@@ -104,15 +104,14 @@ extends:
 - `workspace` (`EU` | `US`) default `EU`
 - `environment` (`dev` | `val` | `prd`) default `dev`
 - `bundleRunJobNames` (list) default `[]`
-- `projectPath` (string) default `''` — set to a subfolder name for multi-project repos
 - `databricksClientId` (string) default `''` - per-project Databricks SP application ID; overrides `DATABRICKS_CLIENT_ID` from the variable group when set
 
 **Stage flow**
 
-1. `Validate` runs on PRs only.
+1. `Validate` runs on PRs only: three parallel jobs (`ValidateDev`, `ValidateVal`, `ValidatePrd`).
 2. `PublishSource` runs on non-PR source:
    - `main`
-   - tags matching `release/*` (or `release/<projectPath>/*` for multi-project)
+   - tags matching `release/*`
    - manual runs in `dev`
 3. `DeployDev` runs when environment is `dev` and the branch is `main` or any branch in manual mode.
 4. `DeployVal` runs on `main` only when environment is `val`.
@@ -121,14 +120,9 @@ extends:
    - Resolves approvers from consumer `APPROVERS` file
    - Requires manual approval before deploying
 
-**Multi-project support**
-
-When `projectPath` is set (e.g. `alpha`), the template scopes all paths and tag conditions to that subfolder:
-
-- Source artifact publishes from `<repo>/<projectPath>/`
-- Production tags use `release/<projectPath>/YYYYMMDD.N` (e.g. `release/alpha/20260316.1`)
-- APPROVERS file is read from `<projectPath>/APPROVERS`
-- Tag ordering is validated per-project (alpha tags only compared to other alpha tags)
+**Permission guard (val/prd)**
+ 
+PRs fail validation if `bundle/targets.yml` grants `CAN_MANAGE` to any user or group on val or prd. Service principals are allowed.
 
 ### `templates/pipelines/python-wheel.yml`
 
@@ -168,7 +162,6 @@ The templates use OIDC-based Databricks auth (`DATABRICKS_AUTH_TYPE=env-oidc`), 
 DAB production deployments are gated by calver release tags:
 
 - Single-project: `release/YYYYMMDD.N` (e.g. `release/20260316.1`)
-- Multi-project: `release/<project>/YYYYMMDD.N` (e.g. `release/alpha/20260316.1`)
 
 `validate_release_tag.sh` enforces:
 - Valid date (real month/day) and sequence >= 1
@@ -177,12 +170,9 @@ DAB production deployments are gated by calver release tags:
 ### Approvers
 
 The approver list is read from consumer repository `APPROVERS` by `scripts/ado/resolve_prd_approvers.sh`.
-For multi-project repos, the file is read from `<projectPath>/APPROVERS`.
 
 Required section header:
 
 ```text
 # PRODUCTION DEPLOYMENT APPROVER(S)
 ```
-
-
