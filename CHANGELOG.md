@@ -10,11 +10,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Per-env validation jobs (`ValidateDev`, `ValidateVal`, `ValidatePrd`) in `databricks-dab.yml`
 - `templates/steps/bundle-validate-step.yml` step template: runs `bundle validate` + `bundle plan`
 - `scripts/ado/validate_bundle_permissions.py`: blocks user/group `CAN_MANAGE` on val/prd, allows SP `CAN_MANAGE`
+- `scripts/dabs_helpers/` — new `astellas_cicd_dabs` Python package with shared DAB loader modules (`metadata_dlt_pipeline_loader`, `yaml_volume_sync_job_loader`), relocated from `databricks_repo_template/resources/` so consumer repos no longer hold their own copies
+- `templates/steps/install-dabs-helper.yml` — pip-installs `astellas_cicd_dabs` before bundle validate/deploy
  
 ### Changed
 
 - `run_bundle_command.sh`: `validate` outputs `bundle_validate_<target>.json`, consumed by the permission check
 - Pin Databricks CLI to `v0.297.2`
+- `bundle-validate-step.yml` and `databricks-bundle-deploy.yml` now install the `astellas_cicd_dabs` helper before running bundle commands
 
 ## [v0.5.0] - 2026-04-09
 

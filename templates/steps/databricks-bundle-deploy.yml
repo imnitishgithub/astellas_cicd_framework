@@ -26,6 +26,10 @@ steps:
       "$(Pipeline.Workspace)/bundle_source"
   displayName: Setup Python
 
+- template: install-dabs-helper.yml
+  parameters:
+    bundleDir: $(Pipeline.Workspace)/bundle_source
+
 - bash: |
     set -euo pipefail
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"

@@ -1,0 +1,18 @@
+parameters:
+- name: bundleDir
+  type: string
+
+steps:
+- bash: |
+    set -euo pipefail
+    VENV="${{ parameters.bundleDir }}/.venv"
+    if [ -x "$VENV/bin/python" ]; then
+      PY="$VENV/bin/python"
+    else
+      PY="python"
+    fi
+    echo "Installing astellas_cicd_dabs into $PY"
+    "$PY" -m pip install --quiet --disable-pip-version-check \
+      "$(Pipeline.Workspace)/s/framework/scripts/dabs_helpers"
+    "$PY" -c "from astellas_cicd_dabs import metadata_dlt_pipeline_loader, yaml_volume_sync_job_loader; print('astellas_cicd_dabs modules imported')"
+  displayName: Install astellas_cicd_dabs helper

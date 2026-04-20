@@ -19,18 +19,22 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 |   `-- steps/
         |-- bundle-validate-step.yml     # Validate the bundle
 |       |-- databricks-bundle-deploy.yml # Shared bundle deploy + post-deploy jobs
+|       |-- install-dabs-helper.yml      # Pip-install astellas_cicd_dabs before bundle commands
 |       `-- python-wheel-deploy.yml      # Upload wheel to Databricks Volume
 |-- scripts/
-|   `-- ado/
-|       |-- build_wheel.sh              # Build wheel package
-|       |-- get_databricks_oidc_token.sh
-|       |-- install_databricks_cli.sh   # Install Databricks CLI on agent
-|       |-- resolve_prd_approvers.sh    # Read APPROVERS section in consumer repo
-|       |-- run_bundle_command.sh       # Wrapper for validate/summary/deploy/run
-|       |-- setup_python.sh             # Setup Python (toolcache + optional venv)
-|       |-- upload_wheel.sh             # Upload wheel artifact to Databricks volume
-        |-- validate_bundle_permissions.py # Validate CAN_MANAGE permission
-|       `-- validate_release_tag.sh    # Validate calver release tag format + ordering
+|   |-- ado/
+|   |   |-- build_wheel.sh              # Build wheel package
+|   |   |-- get_databricks_oidc_token.sh
+|   |   |-- install_databricks_cli.sh   # Install Databricks CLI on agent
+|   |   |-- resolve_prd_approvers.sh    # Read APPROVERS section in consumer repo
+|   |   |-- run_bundle_command.sh       # Wrapper for validate/summary/deploy/run
+|   |   |-- setup_python.sh             # Setup Python (toolcache + optional venv)
+|   |   |-- upload_wheel.sh             # Upload wheel artifact to Databricks volume
+|   |   |-- validate_bundle_permissions.py # Validate CAN_MANAGE permission
+|   |   `-- validate_release_tag.sh    # Validate calver release tag format + ordering
+|   `-- dabs_helpers/                    # astellas_cicd_dabs Python package
+|       |-- pyproject.toml
+|       `-- astellas_cicd_dabs/          # Shared DAB loader modules consumed by bundle repos
 |-- tests/
 |   |-- run_all.sh                     # Test runner
 |   |-- helpers.sh                     # Shared test utilities

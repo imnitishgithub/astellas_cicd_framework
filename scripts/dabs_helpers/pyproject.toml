@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "astellas-cicd-dabs"
+version = "0.1.0"
+description = "Shared DAB loader modules for Astellas Databricks consumer repos."
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "databricks-bundles>=0.277.0",
+    "pandas>=2.0,<3.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["astellas_cicd_dabs*"]
