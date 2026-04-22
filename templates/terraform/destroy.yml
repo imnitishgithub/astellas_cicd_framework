@@ -1,0 +1,11 @@
+parameters:
+- name: environment
+  type: string
+
+stages:
+- stage: Destroy
+  condition: eq(variables['Build.Reason'], 'Manual')
+  jobs:
+  - job: destroy
+    steps:
+    - script: terragrunt run-all destroy -auto-approve
