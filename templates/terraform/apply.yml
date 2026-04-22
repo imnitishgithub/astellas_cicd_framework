@@ -1,0 +1,24 @@
+parameters:
+- name: environment
+  type: string
+
+stages:
+- stage: Terraform_Apply
+  jobs:
+
+  - job: approval
+    pool: server
+    steps:
+    - task: ManualValidation@0
+
+  - job: apply_dev
+    dependsOn: approval
+    condition: eq('${{ parameters.environment }}','dev')
+    steps:
+    - script: terragrunt run-all apply -auto-approve
+
+  - job: apply_prd
+    dependsOn: approval
+    condition: eq('${{ parameters.environment }}','prd')
+    steps:
+    - script: terragrunt run-all apply -auto-approve
