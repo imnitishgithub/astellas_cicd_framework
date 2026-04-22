@@ -1,0 +1,12 @@
+parameters:
+- name: environment
+  type: string
+
+stages:
+- stage: Terraform_Plan
+  jobs:
+  - job: plan
+    steps:
+    - script: |
+        terragrunt run-all init
+        terragrunt run-all plan -out=tfplan
