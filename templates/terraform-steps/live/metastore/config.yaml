@@ -1,0 +1,24 @@
+subscription_id: "bad4a7ec-1c78-4eb8-82d0-735c9a87eb6a"
+databricks_account_id: "9e643b74-bbde-4901-8f70-c85423bf8081"
+
+# Azure Storage backend for Terraform remote state (metastore stack).
+terraform_backend:
+  resource_group_name: "rg-digitva-dev-eus-001-replacewithcentralone"
+  storage_account_name: "adlsdevdigitivaeus001-replacewithcentralone"
+  container_name: "tfstate"
+
+# Account-level Unity Catalog metastore (requires Databricks account admin / appropriate Entra role).
+metastore:
+  name: "metastore_azure_eastjpn"
+  region: "japaneast"
+  # ADLS Gen2 path; must be empty or dedicated prefix for the metastore root.
+  # storage_root: "abfss://xxxxxxxxxxxxxxxx@xxxxxxxxxxxxxxxxx.dfs.core.windows.net/xxxxxxxxx"
+  force_destroy: false
+  delta_sharing_scope: "INTERNAL_AND_EXTERNAL"
+  delta_sharing_organization_name: "azure-databricks-jp"
+  delta_sharing_recipient_token_lifetime_in_seconds: 7776000
+  # Optional: Unity Catalog owner principal name (e.g. group or user).
+  # owner: "account admins"
+  # Optional: default data access using Azure Databricks Access Connector (resource ID).
+  # access_connector_resource_id: "/subscriptions/.../resourceGroups/.../providers/Microsoft.Databricks/accessConnectors/..."
+  data_access_name: "default"

@@ -1,0 +1,9 @@
+catalog:
+  name: "uc_digitiva"
+  managed_prefix: "managed"
+  enable_grants: true
+  grant_principal: "account users"
+  # grant_privileges:
+  #   - "BROWSE"
+  #   - "USE_CATALOG"
+  #   - "CREATE_SCHEMA"

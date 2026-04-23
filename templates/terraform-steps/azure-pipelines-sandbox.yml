@@ -1,0 +1,236 @@
+trigger: none
+pr: none
+
+parameters:
+  - name: targetPath
+    displayName: Optional Terragrunt target directory under live/
+    type: string
+    default: ""
+
+pool:
+  name: Astellas-ManagedDevops-Dev
+
+variables:
+  - group: TF_DATABRICKS_DEV
+  - name: TERRAGRUNT_ROOT
+    value: live
+  # Terraform remote state storage (must match live/*/config.yaml terraform_backend).
+  - name: TF_STATE_RG_DEV
+    value: rg-digitva-dev-eus-001
+  - name: TF_STATE_RG_PROD
+    value: rg-digitiva-prod-eus-001
+  - name: TF_STATE_STORAGE_ACCOUNT_PROD
+    value: adlsproddigitivaeus001
+
+jobs:
+  - job: InitCheck
+    displayName: Terragrunt Dynamic Init Check (Managed Pool)
+    steps:
+      - checkout: self
+        fetchDepth: 0
+
+      - script: |
+          sudo apt-get install -y -qq unzip dnsutils
+          curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
+          TF_VERSION="1.14.6"
+          wget -q "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+          unzip -q "terraform_${TF_VERSION}_linux_amd64.zip"
+          sudo mv terraform /usr/local/bin/
+          terraform version
+        displayName: Install Terraform + Tools
+
+      - script: |
+          TG_VERSION="0.99.4"
+          wget -q "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+          chmod +x terragrunt_linux_amd64
+          sudo mv terragrunt_linux_amd64 /usr/local/bin/terragrunt
+          terragrunt --version
+        displayName: Install Terragrunt
+
+      - script: |
+          set -euo pipefail
+
+          ROOT_DIR="$(System.DefaultWorkingDirectory)"
+          TG_ROOT="${ROOT_DIR}/$(TERRAGRUNT_ROOT)"
+          mkdir -p "$(Build.ArtifactStagingDirectory)"
+
+          mapfile -t ALL_TG_DIRS < <(
+            find "${TG_ROOT}" -name terragrunt.hcl -exec dirname {} \; \
+              | sed "s#^${ROOT_DIR}/##" \
+              | grep -v '^live$' \
+              | sort -u
+          )
+
+          normalize_path() {
+            local p="$1"
+            p="${p#./}"
+            p="${p%/}"
+            echo "$p"
+          }
+
+          if [ -n "${{ parameters.targetPath }}" ]; then
+            TARGET="$(normalize_path "${{ parameters.targetPath }}")"
+            if [ ! -f "${ROOT_DIR}/${TARGET}/terragrunt.hcl" ]; then
+              echo "Provided targetPath '${TARGET}' does not contain terragrunt.hcl"
+              exit 1
+            fi
+            printf "%s\n" "${TARGET}" | sort -u > "$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+            cat "$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+            exit 0
+          fi
+
+          if [ "$(Build.Reason)" = "PullRequest" ] && [ -n "${SYSTEM_PULLREQUEST_TARGETBRANCH:-}" ]; then
+            TARGET_BRANCH="${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}"
+            git fetch --no-tags --depth=100 origin "${TARGET_BRANCH}"
+            DIFF_BASE="origin/${TARGET_BRANCH}"
+            mapfile -t CHANGED_FILES < <(git diff --name-only "${DIFF_BASE}"...HEAD)
+          else
+            mapfile -t CHANGED_FILES < <(git diff --name-only HEAD~1 HEAD || true)
+          fi
+
+          if [ "${#CHANGED_FILES[@]}" -eq 0 ]; then
+            printf "%s\n" "${ALL_TG_DIRS[@]}" > "$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+            cat "$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+            exit 0
+          fi
+
+          declare -A TARGET_SET=()
+          RUN_ALL=0
+
+          for FILE in "${CHANGED_FILES[@]}"; do
+            [[ -z "${FILE}" ]] && continue
+
+            if [[ "${FILE}" == modules/* ]] || [[ "${FILE}" == live/root.hcl ]] || [[ "${FILE}" == azure-pipelines.yml ]] || [[ "${FILE}" == azure-pipelines-sandbox.yml ]]; then
+              RUN_ALL=1
+              break
+            fi
+
+            if [[ "${FILE}" == live/* ]]; then
+              CANDIDATE_DIR="$(dirname "${FILE}")"
+              while [[ "${CANDIDATE_DIR}" == live* ]] && [[ "${CANDIDATE_DIR}" != "live" ]] && [[ "${CANDIDATE_DIR}" != "." ]]; do
+                if [ -f "${ROOT_DIR}/${CANDIDATE_DIR}/terragrunt.hcl" ]; then
+                  TARGET_SET["${CANDIDATE_DIR}"]=1
+                  break
+                fi
+                CANDIDATE_DIR="$(dirname "${CANDIDATE_DIR}")"
+              done
+            fi
+          done
+
+          if [ "${RUN_ALL}" -eq 1 ] || [ "${#TARGET_SET[@]}" -eq 0 ]; then
+            printf "%s\n" "${ALL_TG_DIRS[@]}" | sort -u > "$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+          else
+            printf "%s\n" "${!TARGET_SET[@]}" | sort -u > "$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+          fi
+
+          echo "Selected terragrunt targets:"
+          cat "$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+        displayName: Detect changed Terragrunt directories
+
+      - script: |
+          set -euo pipefail
+          DEV_HOST="$(TF_STATE_STORAGE_ACCOUNT).blob.core.windows.net"
+          PROD_HOST="$(TF_STATE_STORAGE_ACCOUNT_PROD).blob.core.windows.net"
+          for STORAGE_HOST in "$DEV_HOST" "$PROD_HOST"; do
+            echo "=== DNS Diagnostics: $STORAGE_HOST ==="
+            echo "--- Default resolver ---"
+            nslookup "$STORAGE_HOST" || true
+            echo "--- Public resolver (8.8.8.8) ---"
+            nslookup "$STORAGE_HOST" 8.8.8.8 || true
+            echo "--- dig +short ---"
+            dig "$STORAGE_HOST" +short || true
+            echo ""
+          done
+          echo "--- Agent egress IP ---"
+          curl -s https://api.ipify.org && echo ""
+        displayName: DNS Diagnostics (Pre-Init)
+
+      - script: |
+          set -euo pipefail
+          AGENT_IP=$(curl -s https://api.ipify.org)
+          echo "Agent IP: $AGENT_IP"
+          echo "##vso[task.setvariable variable=AGENT_IP]$AGENT_IP"
+
+          az login --service-principal \
+            --username "$(ARM_CLIENT_ID)" \
+            --password "$(ARM_CLIENT_SECRET)" \
+            --tenant "$(ARM_TENANT_ID)" \
+            --output none
+
+          TARGET_FILE="$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+          while IFS= read -r TARGET; do
+            [ -z "${TARGET}" ] && continue
+            if [[ "${TARGET}" == live/prod/* ]]; then
+              STG_RG="$(TF_STATE_RG_PROD)"
+              STG_ACCOUNT="$(TF_STATE_STORAGE_ACCOUNT_PROD)"
+            else
+              STG_RG="$(TF_STATE_RG_DEV)"
+              STG_ACCOUNT="$(TF_STATE_STORAGE_ACCOUNT)"
+            fi
+            echo "=== Init: ${TARGET} (state storage: ${STG_ACCOUNT} @ ${STG_RG}) ==="
+
+            az storage account network-rule add \
+              --account-name "${STG_ACCOUNT}" \
+              --resource-group "${STG_RG}" \
+              --subscription "$(ARM_SUBSCRIPTION_ID)" \
+              --ip-address "$AGENT_IP" \
+              --output none
+
+            echo "Waiting for firewall rule to propagate..."
+            sleep 20
+
+            FOUND=$(az storage account network-rule list \
+              --account-name "${STG_ACCOUNT}" \
+              --resource-group "${STG_RG}" \
+              --subscription "$(ARM_SUBSCRIPTION_ID)" \
+              --query "ipRules[?ipAddressOrRange=='${AGENT_IP}'] | length(@)" \
+              --output tsv)
+            if [ "${FOUND}" != "1" ]; then
+              echo "Warning: agent IP ${AGENT_IP} not confirmed on ${STG_ACCOUNT}; continuing."
+            fi
+
+            cd "$(System.DefaultWorkingDirectory)/${TARGET}"
+            terragrunt init -upgrade
+
+            az storage account network-rule remove \
+              --account-name "${STG_ACCOUNT}" \
+              --resource-group "${STG_RG}" \
+              --subscription "$(ARM_SUBSCRIPTION_ID)" \
+              --ip-address "$AGENT_IP" \
+              --output none
+          done < "${TARGET_FILE}"
+        displayName: Terragrunt Init (dev / prod state storage + firewall per target)
+        env:
+          ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+          ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+          ARM_TENANT_ID: $(ARM_TENANT_ID)
+          ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+          TG_NON_INTERACTIVE: true
+
+      - script: |
+          set -euo pipefail
+          IP="$(AGENT_IP)"
+          if [ -z "${IP}" ]; then
+            echo "No AGENT_IP set; skip firewall cleanup."
+            exit 0
+          fi
+          az login --service-principal \
+            --username "$(ARM_CLIENT_ID)" \
+            --password "$(ARM_CLIENT_SECRET)" \
+            --tenant "$(ARM_TENANT_ID)" \
+            --output none
+          for STG_RG_PAIR in "$(TF_STATE_STORAGE_ACCOUNT):$(TF_STATE_RG_DEV)" "$(TF_STATE_STORAGE_ACCOUNT_PROD):$(TF_STATE_RG_PROD)"; do
+            STG="${STG_RG_PAIR%%:*}"
+            RG="${STG_RG_PAIR##*:}"
+            echo "Best-effort remove ${IP} from ${STG} (${RG})"
+            az storage account network-rule remove \
+              --account-name "${STG}" \
+              --resource-group "${RG}" \
+              --subscription "$(ARM_SUBSCRIPTION_ID)" \
+              --ip-address "${IP}" \
+              --output none 2>/dev/null || true
+          done
+        displayName: Remove agent IP from dev and prod state storage (best-effort)
+        condition: always()
+        env:
+          ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)

@@ -1,0 +1,609 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+parameters:
+  - name: destroy
+    displayName: Destroy Infrastructure
+    type: boolean
+    default: false
+  - name: targetPath
+    displayName: Select Terragrunt target directory
+    type: string
+    default: "live/dev/us/digitiva-sbx/workspace"
+    values:
+      - live/dev/jp/digitiva-sbx/workspace
+      - live/dev/jp/digitiva-sbx/workspace-bootstrap
+      - live/dev/us/digitiva-sbx/workspace
+      - live/dev/us/digitiva-sbx/workspace-bootstrap
+      - live/metastore
+      - live/prod/us/digitiva-sbx/workspace
+      - live/prod/us/digitiva-sbx/workspace-bootstrap
+
+pool:
+  name: $(AGENT_POOL) # Manageddevopspooldev
+
+# Per-job variable group: TF_DATABRICKS_DEV (used for dev, prod, and metastore jobs).
+variables:
+  - group: TF_DATABRICKS_DEV
+  - name: TERRAGRUNT_ROOT
+    value: live
+
+stages:
+  - stage: DetectTargets
+    displayName: Detect Terragrunt Targets
+    jobs:
+      - job: Detect
+        displayName: Build dynamic target list
+        steps:
+          - checkout: self
+            fetchDepth: 0
+
+          - script: |
+              set -euo pipefail
+
+              ROOT_DIR="$(System.DefaultWorkingDirectory)"
+              TG_ROOT="${ROOT_DIR}/$(TERRAGRUNT_ROOT)"
+              mkdir -p "$(Build.ArtifactStagingDirectory)"
+
+              mapfile -t ALL_TG_DIRS < <(
+                find "${TG_ROOT}" -name terragrunt.hcl -exec dirname {} \; \
+                  | sed "s#^${ROOT_DIR}/##" \
+                  | grep -v '^live$' \
+                  | sort -u
+              )
+
+              normalize_path() {
+                local p="$1"
+                p="${p#./}"
+                p="${p%/}"
+                echo "$p"
+              }
+
+              if [ -n "${{ parameters.targetPath }}" ]; then
+                TARGET="$(normalize_path "${{ parameters.targetPath }}")"
+                if [ ! -f "${ROOT_DIR}/${TARGET}/terragrunt.hcl" ]; then
+                  echo "Provided targetPath '${TARGET}' does not contain terragrunt.hcl"
+                  exit 1
+                fi
+                printf "%s\n" "${TARGET}" | sort -u > "$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+                echo "Using explicit targetPath:"
+                cat "$(Build.ArtifactStagingDirectory)/tg-targets.txt"
+                exit 0
+              fi
+
+              echo "targetPath is required for this pipeline. This run mode only supports one explicitly selected stack."
+              echo "Example: live/dev/us/digitiva-sbx/workspace"
+              exit 1
+            displayName: Detect changed Terragrunt directories
+
+          - publish: $(Build.ArtifactStagingDirectory)/tg-targets.txt
+            artifact: tg-targets
+            displayName: Publish target list
+
+  - stage: Plan
+    displayName: Terraform Plan
+    dependsOn: DetectTargets
+    condition: eq('${{ parameters.destroy }}', false)
+    jobs:
+      - job: PlanDev
+        displayName: Terraform Plan (dev selected target)
+        variables:
+          - group: TF_DATABRICKS_DEV
+        condition: or(startsWith('${{ parameters.targetPath }}', 'live/dev/'), eq('${{ parameters.targetPath }}', 'live/metastore'))
+        steps:
+          - checkout: self
+            submodules: recursive
+
+          - download: current
+            artifact: tg-targets
+            displayName: Download target list
+
+          - script: |
+              sudo apt-get install -y -qq unzip
+              TF_VERSION="1.14.6"
+              wget -q "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+              unzip -q "terraform_${TF_VERSION}_linux_amd64.zip"
+              sudo mv terraform /usr/local/bin/
+              terraform version
+            displayName: Install Terraform
+
+          - script: |
+              TG_VERSION="0.99.4"
+              wget -q "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+              chmod +x terragrunt_linux_amd64
+              sudo mv terragrunt_linux_amd64 /usr/local/bin/terragrunt
+              terragrunt --version
+            displayName: Install Terragrunt
+
+          - script: |
+              set -euo pipefail
+              ALL_TARGETS="$(Pipeline.Workspace)/tg-targets/tg-targets.txt"
+              PLAN_DIR="$(Build.ArtifactStagingDirectory)/plans"
+              mkdir -p "${PLAN_DIR}"
+              rm -f "${PLAN_DIR}/tg-targets-dev.txt"
+              { grep -E '^live/dev/' "${ALL_TARGETS}" || true; grep -E '^live/metastore' "${ALL_TARGETS}" || true; } > "${PLAN_DIR}/tg-targets-dev.txt"
+              if [ ! -s "${PLAN_DIR}/tg-targets-dev.txt" ]; then
+                echo "No dev/metastore selected target; skipping plan."
+                cp "${PLAN_DIR}/tg-targets-dev.txt" "${PLAN_DIR}/tg-targets.txt"
+                exit 0
+              fi
+              while IFS= read -r TARGET; do
+                [ -z "${TARGET}" ] && continue
+                echo "Planning ${TARGET}"
+                cd "$(System.DefaultWorkingDirectory)/${TARGET}"
+                if [[ "${TARGET}" == */workspace-bootstrap ]]; then
+                  # Init workspace dir first: terragrunt output needs backend state (clean agents have no .terraform here).
+                  if ! (cd ../workspace && terragrunt init -reconfigure -upgrade && terragrunt output -json workspace_url >/dev/null); then
+                    echo "workspace-bootstrap requires outputs from ../workspace."
+                    echo "Apply the workspace stack first (same environment), then rerun workspace-bootstrap."
+                    echo "If workspace is already applied, verify pipeline ARM_* matches that subscription and remote state backend in config.yaml."
+                    exit 1
+                  fi
+                fi
+                terragrunt init -upgrade
+                SAFE_NAME="$(echo "${TARGET}" | tr '/:' '__')"
+                terragrunt plan -out="${PLAN_DIR}/${SAFE_NAME}.tfplan"
+              done < "${PLAN_DIR}/tg-targets-dev.txt"
+              cp "${PLAN_DIR}/tg-targets-dev.txt" "${PLAN_DIR}/tg-targets.txt"
+            displayName: Terragrunt Init + Plan (dev selected target)
+            env:
+              ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              ARM_TENANT_ID: $(ARM_TENANT_ID)
+              ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+              TG_NON_INTERACTIVE: true
+
+          - publish: $(Build.ArtifactStagingDirectory)/plans
+            artifact: tfplan-dev
+            displayName: Publish dev plan artifact
+
+      - job: PlanProd
+        displayName: Terraform Plan (prod)
+        variables:
+          - group: TF_DATABRICKS_DEV
+        condition: startsWith('${{ parameters.targetPath }}', 'live/prod/')
+        steps:
+          - checkout: self
+            submodules: recursive
+
+          - download: current
+            artifact: tg-targets
+            displayName: Download target list
+
+          - script: |
+              sudo apt-get install -y -qq unzip
+              TF_VERSION="1.14.6"
+              wget -q "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+              unzip -q "terraform_${TF_VERSION}_linux_amd64.zip"
+              sudo mv terraform /usr/local/bin/
+              terraform version
+            displayName: Install Terraform
+
+          - script: |
+              TG_VERSION="0.99.4"
+              wget -q "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+              chmod +x terragrunt_linux_amd64
+              sudo mv terragrunt_linux_amd64 /usr/local/bin/terragrunt
+              terragrunt --version
+            displayName: Install Terragrunt
+
+          - script: |
+              set -euo pipefail
+              ALL_TARGETS="$(Pipeline.Workspace)/tg-targets/tg-targets.txt"
+              PLAN_DIR="$(Build.ArtifactStagingDirectory)/plans"
+              mkdir -p "${PLAN_DIR}"
+              grep -E '^live/prod/' "${ALL_TARGETS}" > "${PLAN_DIR}/tg-targets-prod.txt" || true
+              if [ ! -s "${PLAN_DIR}/tg-targets-prod.txt" ]; then
+                echo "No prod targets; skipping plan."
+                : > "${PLAN_DIR}/tg-targets.txt"
+                exit 0
+              fi
+              while IFS= read -r TARGET; do
+                [ -z "${TARGET}" ] && continue
+                echo "Planning ${TARGET}"
+                cd "$(System.DefaultWorkingDirectory)/${TARGET}"
+                if [[ "${TARGET}" == */workspace-bootstrap ]]; then
+                  if ! (cd ../workspace && terragrunt init -reconfigure -upgrade && terragrunt output -json workspace_url >/dev/null); then
+                    echo "workspace-bootstrap requires outputs from ../workspace."
+                    echo "Apply the workspace stack first (same environment), then rerun workspace-bootstrap."
+                    echo "If workspace is already applied, verify pipeline ARM_* matches that subscription and remote state backend in config.yaml."
+                    exit 1
+                  fi
+                fi
+                terragrunt init -upgrade
+                SAFE_NAME="$(echo "${TARGET}" | tr '/:' '__')"
+                terragrunt plan -out="${PLAN_DIR}/${SAFE_NAME}.tfplan"
+              done < "${PLAN_DIR}/tg-targets-prod.txt"
+              cp "${PLAN_DIR}/tg-targets-prod.txt" "${PLAN_DIR}/tg-targets.txt"
+            displayName: Terragrunt Init + Plan (prod)
+            env:
+              ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              ARM_TENANT_ID: $(ARM_TENANT_ID)
+              ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+              TG_NON_INTERACTIVE: true
+
+          - publish: $(Build.ArtifactStagingDirectory)/plans
+            artifact: tfplan-prod
+            displayName: Publish prod plan artifact
+
+  - stage: Apply
+    displayName: Terraform Apply
+    dependsOn: Plan
+    condition: and(eq('${{ parameters.destroy }}', false), succeeded('Plan'), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), and(ne(variables['Build.SourceBranch'], 'refs/heads/main'), eq(variables['Build.Reason'], 'Manual'))))
+    jobs:
+      - job: ManualApproval
+        displayName: Manual Approval
+        pool: server
+        condition: and(ne(variables['Build.SourceBranch'], 'refs/heads/main'), eq(variables['Build.Reason'], 'Manual'))
+        timeoutInMinutes: 4320
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 1440
+            inputs:
+              notifyUsers: '$(Build.RequestedForEmail)'
+              approvers: '$(Build.RequestedForEmail)'
+              allowApproversToApproveTheirOwnRuns: true
+              instructions: 'Review plan output from the Plan stage. Resume to apply selected Terragrunt targets, or reject to stop.'
+              onTimeout: reject
+
+      - job: ApplyDev
+        displayName: Apply (dev/metastore selected target)
+        dependsOn: ManualApproval
+        variables:
+          - group: TF_DATABRICKS_DEV
+        condition: and(or(startsWith('${{ parameters.targetPath }}', 'live/dev/'), eq('${{ parameters.targetPath }}', 'live/metastore')), or(and(eq(variables['Build.SourceBranch'], 'refs/heads/main'), in(dependencies.ManualApproval.result, 'Skipped', 'Succeeded')), and(ne(variables['Build.SourceBranch'], 'refs/heads/main'), eq(variables['Build.Reason'], 'Manual'), eq(dependencies.ManualApproval.result, 'Succeeded'))))
+        steps:
+          - checkout: self
+
+          - download: current
+            artifact: tfplan-dev
+            displayName: Download dev plan artifact
+
+          - script: |
+              sudo apt-get install -y -qq unzip
+              TF_VERSION="1.14.6"
+              wget -q "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+              unzip -q "terraform_${TF_VERSION}_linux_amd64.zip"
+              sudo mv terraform /usr/local/bin/
+              terraform version
+            displayName: Install Terraform
+
+          - script: |
+              TG_VERSION="0.99.4"
+              wget -q "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+              chmod +x terragrunt_linux_amd64
+              sudo mv terragrunt_linux_amd64 /usr/local/bin/terragrunt
+              terragrunt --version
+            displayName: Install Terragrunt
+
+          - script: |
+              set -euo pipefail
+              PLAN_ROOT="$(Pipeline.Workspace)/tfplan-dev"
+              TARGET_FILE="${PLAN_ROOT}/tg-targets.txt"
+              if [ ! -s "${TARGET_FILE}" ]; then
+                echo "No dev/metastore selected target to apply."
+                exit 0
+              fi
+              while IFS= read -r TARGET; do
+                [ -z "${TARGET}" ] && continue
+                echo "Applying ${TARGET}"
+                cd "$(System.DefaultWorkingDirectory)/${TARGET}"
+                terragrunt init -upgrade
+                SAFE_NAME="$(echo "${TARGET}" | tr '/:' '__')"
+                terragrunt apply -auto-approve "${PLAN_ROOT}/${SAFE_NAME}.tfplan"
+              done < "${TARGET_FILE}"
+            displayName: Terragrunt Apply (dev/metastore selected target)
+            env:
+              ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              ARM_TENANT_ID: $(ARM_TENANT_ID)
+              ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+              TG_NON_INTERACTIVE: true
+
+      - job: ApplyProd
+        displayName: Apply (prod)
+        dependsOn: ManualApproval
+        variables:
+          - group: TF_DATABRICKS_DEV
+        condition: and(startsWith('${{ parameters.targetPath }}', 'live/prod/'), or(and(eq(variables['Build.SourceBranch'], 'refs/heads/main'), in(dependencies.ManualApproval.result, 'Skipped', 'Succeeded')), and(ne(variables['Build.SourceBranch'], 'refs/heads/main'), eq(variables['Build.Reason'], 'Manual'), eq(dependencies.ManualApproval.result, 'Succeeded'))))
+        steps:
+          - checkout: self
+
+          - download: current
+            artifact: tfplan-prod
+            displayName: Download prod plan artifact
+
+          - script: |
+              sudo apt-get install -y -qq unzip
+              TF_VERSION="1.14.6"
+              wget -q "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+              unzip -q "terraform_${TF_VERSION}_linux_amd64.zip"
+              sudo mv terraform /usr/local/bin/
+              terraform version
+            displayName: Install Terraform
+
+          - script: |
+              TG_VERSION="0.99.4"
+              wget -q "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+              chmod +x terragrunt_linux_amd64
+              sudo mv terragrunt_linux_amd64 /usr/local/bin/terragrunt
+              terragrunt --version
+            displayName: Install Terragrunt
+
+          - script: |
+              set -euo pipefail
+              PLAN_ROOT="$(Pipeline.Workspace)/tfplan-prod"
+              TARGET_FILE="${PLAN_ROOT}/tg-targets.txt"
+              if [ ! -s "${TARGET_FILE}" ]; then
+                echo "No prod targets to apply."
+                exit 0
+              fi
+              while IFS= read -r TARGET; do
+                [ -z "${TARGET}" ] && continue
+                echo "Applying ${TARGET}"
+                cd "$(System.DefaultWorkingDirectory)/${TARGET}"
+                terragrunt init -upgrade
+                SAFE_NAME="$(echo "${TARGET}" | tr '/:' '__')"
+                terragrunt apply -auto-approve "${PLAN_ROOT}/${SAFE_NAME}.tfplan"
+              done < "${TARGET_FILE}"
+            displayName: Terragrunt Apply (prod)
+            env:
+              ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              ARM_TENANT_ID: $(ARM_TENANT_ID)
+              ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+              TG_NON_INTERACTIVE: true
+
+  - stage: DestroyPlan
+    displayName: Destroy Plan
+    dependsOn: DetectTargets
+    condition: eq('${{ parameters.destroy }}', true)
+    jobs:
+      - job: DestroyPlanDev
+        displayName: Plan Destroy (dev/metastore selected target)
+        variables:
+          - group: TF_DATABRICKS_DEV
+        condition: or(startsWith('${{ parameters.targetPath }}', 'live/dev/'), eq('${{ parameters.targetPath }}', 'live/metastore'))
+        steps:
+          - checkout: self
+            submodules: recursive
+
+          - download: current
+            artifact: tg-targets
+            displayName: Download target list
+
+          - script: |
+              sudo apt-get install -y -qq unzip
+              TF_VERSION="1.14.6"
+              wget -q "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+              unzip -q "terraform_${TF_VERSION}_linux_amd64.zip"
+              sudo mv terraform /usr/local/bin/
+              terraform version
+            displayName: Install Terraform
+
+          - script: |
+              TG_VERSION="0.99.4"
+              wget -q "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+              chmod +x terragrunt_linux_amd64
+              sudo mv terragrunt_linux_amd64 /usr/local/bin/terragrunt
+              terragrunt --version
+            displayName: Install Terragrunt
+
+          - script: |
+              set -euo pipefail
+              ALL_TARGETS="$(Pipeline.Workspace)/tg-targets/tg-targets.txt"
+              WORK="$(Build.ArtifactStagingDirectory)/tg-destroy-dev.txt"
+              { grep -E '^live/dev/' "${ALL_TARGETS}" || true; grep -E '^live/metastore' "${ALL_TARGETS}" || true; } > "${WORK}"
+              if [ ! -s "${WORK}" ]; then
+                echo "No dev/metastore selected target for destroy plan."
+                exit 0
+              fi
+              while IFS= read -r TARGET; do
+                [ -z "${TARGET}" ] && continue
+                echo "Destroy plan for ${TARGET}"
+                cd "$(System.DefaultWorkingDirectory)/${TARGET}"
+                terragrunt init -upgrade
+                terragrunt plan -destroy
+              done < "${WORK}"
+            displayName: Terragrunt Plan Destroy (dev/metastore selected target)
+            env:
+              ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              ARM_TENANT_ID: $(ARM_TENANT_ID)
+              ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+              TG_NON_INTERACTIVE: true
+
+      - job: DestroyPlanProd
+        displayName: Plan Destroy (prod)
+        variables:
+          - group: TF_DATABRICKS_DEV
+        condition: startsWith('${{ parameters.targetPath }}', 'live/prod/')
+        steps:
+          - checkout: self
+            submodules: recursive
+
+          - download: current
+            artifact: tg-targets
+            displayName: Download target list
+
+          - script: |
+              sudo apt-get install -y -qq unzip
+              TF_VERSION="1.14.6"
+              wget -q "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+              unzip -q "terraform_${TF_VERSION}_linux_amd64.zip"
+              sudo mv terraform /usr/local/bin/
+              terraform version
+            displayName: Install Terraform
+
+          - script: |
+              TG_VERSION="0.99.4"
+              wget -q "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+              chmod +x terragrunt_linux_amd64
+              sudo mv terragrunt_linux_amd64 /usr/local/bin/terragrunt
+              terragrunt --version
+            displayName: Install Terragrunt
+
+          - script: |
+              set -euo pipefail
+              ALL_TARGETS="$(Pipeline.Workspace)/tg-targets/tg-targets.txt"
+              WORK="$(Build.ArtifactStagingDirectory)/tg-destroy-prod.txt"
+              grep -E '^live/prod/' "${ALL_TARGETS}" > "${WORK}" || true
+              if [ ! -s "${WORK}" ]; then
+                echo "No prod targets for destroy plan."
+                exit 0
+              fi
+              while IFS= read -r TARGET; do
+                [ -z "${TARGET}" ] && continue
+                echo "Destroy plan for ${TARGET}"
+                cd "$(System.DefaultWorkingDirectory)/${TARGET}"
+                terragrunt init -upgrade
+                terragrunt plan -destroy
+              done < "${WORK}"
+            displayName: Terragrunt Plan Destroy (prod)
+            env:
+              ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              ARM_TENANT_ID: $(ARM_TENANT_ID)
+              ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+              TG_NON_INTERACTIVE: true
+
+  - stage: DestroyApproval
+    displayName: Approve Destroy
+    dependsOn: DestroyPlan
+    condition: succeeded('DestroyPlan')
+    jobs:
+      - job: ManualApproval
+        displayName: Confirm Destroy
+        pool: server
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 60
+            inputs:
+              notifyUsers: '$(Build.RequestedForEmail)'
+              approvers: '$(Build.RequestedForEmail)'
+              allowApproversToApproveTheirOwnRuns: true
+              instructions: 'Review the destroy plan output. Resume to destroy selected Terragrunt targets, or reject to cancel.'
+              onTimeout: reject
+
+  - stage: DestroyExecute
+    displayName: Execute Destroy
+    dependsOn:
+      - DetectTargets
+      - DestroyApproval
+    condition: succeeded('DestroyApproval')
+    jobs:
+      - job: DestroyDev
+        displayName: Destroy (dev/metastore selected target)
+        variables:
+          - group: TF_DATABRICKS_DEV
+        condition: or(startsWith('${{ parameters.targetPath }}', 'live/dev/'), eq('${{ parameters.targetPath }}', 'live/metastore'))
+        steps:
+          - checkout: self
+            submodules: recursive
+
+          - download: current
+            artifact: tg-targets
+            displayName: Download target list
+
+          - script: |
+              sudo apt-get install -y -qq unzip
+              TF_VERSION="1.14.6"
+              wget -q "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+              unzip -q "terraform_${TF_VERSION}_linux_amd64.zip"
+              sudo mv terraform /usr/local/bin/
+              terraform version
+            displayName: Install Terraform
+
+          - script: |
+              TG_VERSION="0.99.4"
+              wget -q "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+              chmod +x terragrunt_linux_amd64
+              sudo mv terragrunt_linux_amd64 /usr/local/bin/terragrunt
+              terragrunt --version
+            displayName: Install Terragrunt
+
+          - script: |
+              set -euo pipefail
+              ALL_TARGETS="$(Pipeline.Workspace)/tg-targets/tg-targets.txt"
+              WORK="$(Build.ArtifactStagingDirectory)/tg-destroy-dev.txt"
+              { grep -E '^live/dev/' "${ALL_TARGETS}" || true; grep -E '^live/metastore' "${ALL_TARGETS}" || true; } > "${WORK}"
+              if [ ! -s "${WORK}" ]; then
+                echo "No dev/metastore selected target to destroy."
+                exit 0
+              fi
+              while IFS= read -r TARGET; do
+                [ -z "${TARGET}" ] && continue
+                echo "Destroying ${TARGET}"
+                cd "$(System.DefaultWorkingDirectory)/${TARGET}"
+                terragrunt init -upgrade
+                terragrunt destroy -auto-approve
+              done < "${WORK}"
+            displayName: Terragrunt Destroy (dev/metastore selected target)
+            env:
+              ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              ARM_TENANT_ID: $(ARM_TENANT_ID)
+              ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+              TG_NON_INTERACTIVE: true
+
+      - job: DestroyProd
+        displayName: Destroy (prod)
+        variables:
+          - group: TF_DATABRICKS_DEV
+        condition: startsWith('${{ parameters.targetPath }}', 'live/prod/')
+        steps:
+          - checkout: self
+            submodules: recursive
+
+          - download: current
+            artifact: tg-targets
+            displayName: Download target list
+
+          - script: |
+              sudo apt-get install -y -qq unzip
+              TF_VERSION="1.14.6"
+              wget -q "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+              unzip -q "terraform_${TF_VERSION}_linux_amd64.zip"
+              sudo mv terraform /usr/local/bin/
+              terraform version
+            displayName: Install Terraform
+
+          - script: |
+              TG_VERSION="0.99.4"
+              wget -q "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+              chmod +x terragrunt_linux_amd64
+              sudo mv terragrunt_linux_amd64 /usr/local/bin/terragrunt
+              terragrunt --version
+            displayName: Install Terragrunt
+
+          - script: |
+              set -euo pipefail
+              ALL_TARGETS="$(Pipeline.Workspace)/tg-targets/tg-targets.txt"
+              WORK="$(Build.ArtifactStagingDirectory)/tg-destroy-prod.txt"
+              grep -E '^live/prod/' "${ALL_TARGETS}" > "${WORK}" || true
+              if [ ! -s "${WORK}" ]; then
+                echo "No prod targets to destroy."
+                exit 0
+              fi
+              while IFS= read -r TARGET; do
+                [ -z "${TARGET}" ] && continue
+                echo "Destroying ${TARGET}"
+                cd "$(System.DefaultWorkingDirectory)/${TARGET}"
+                terragrunt init -upgrade
+                terragrunt destroy -auto-approve
+              done < "${WORK}"
+            displayName: Terragrunt Destroy (prod)
+            env:
+              ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              ARM_TENANT_ID: $(ARM_TENANT_ID)
+              ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+              TG_NON_INTERACTIVE: true
