@@ -1,0 +1,286 @@
+parameters:
+- name: environment
+  type: string
+  default: dev
+
+- name: workspace
+  type: string
+  default: EU
+
+- name: bundleRunJobNames
+  type: object
+  default: []
+
+- name: projectPath
+  type: string
+  default: ''
+
+- name: databricksClientId
+  type: string
+  default: ''
+
+stages:
+- stage: Validate
+  displayName: PR Validation
+  condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'))
+  jobs:
+    - job: ValidateDev
+      displayName: Validate Dev
+      variables:
+      - ${{ if eq(parameters.workspace, 'EU') }}:
+        - group: DBX_FND_EU_DEV
+      - ${{ if eq(parameters.workspace, 'US') }}:
+        - group: DBX_FND_US_DEV
+      - ${{ if ne(parameters.databricksClientId, '') }}:
+        - name: DATABRICKS_CLIENT_ID
+          value: ${{ parameters.databricksClientId }}
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/bundle-validate-step.yml
+          parameters:
+            target: dev
+            stageLabel: dev
+            checkPermissions: false
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+
+    - job: ValidateVal
+      displayName: Validate Val
+      variables:
+      - ${{ if eq(parameters.workspace, 'EU') }}:
+        - group: DBX_FND_EU_VAL
+      - ${{ if eq(parameters.workspace, 'US') }}:
+        - group: DBX_FND_US_VAL
+      - ${{ if ne(parameters.databricksClientId, '') }}:
+        - name: DATABRICKS_CLIENT_ID
+          value: ${{ parameters.databricksClientId }}
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/bundle-validate-step.yml
+          parameters:
+            target: val
+            stageLabel: val
+            checkPermissions: true
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+
+    - job: ValidatePrd
+      displayName: Validate Prd
+      variables:
+      - ${{ if eq(parameters.workspace, 'EU') }}:
+        - group: DBX_FND_EU_PRD
+      - ${{ if eq(parameters.workspace, 'US') }}:
+        - group: DBX_FND_US_PRD
+      - ${{ if ne(parameters.databricksClientId, '') }}:
+        - name: DATABRICKS_CLIENT_ID
+          value: ${{ parameters.databricksClientId }}
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/bundle-validate-step.yml
+          parameters:
+            target: prd
+            stageLabel: prd
+            checkPermissions: true
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}          
+
+      
+- stage: PublishSource
+  displayName: Publish source artifact
+  dependsOn: []
+  ${{ if eq(parameters.projectPath, '') }}:
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest'),
+        or(
+          eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+          startsWith(variables['Build.SourceBranch'], 'refs/tags/release/'),
+          and(
+            eq('${{ parameters.environment }}', 'dev'),
+            eq(variables['Build.Reason'], 'Manual')
+          )
+        )
+      )
+  ${{ else }}:
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest'),
+        or(
+          eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+          startsWith(variables['Build.SourceBranch'], 'refs/tags/release/${{ parameters.projectPath }}/'),
+          and(
+            eq('${{ parameters.environment }}', 'dev'),
+            eq(variables['Build.Reason'], 'Manual')
+          )
+        )
+      )
+  jobs:
+    - job: Build
+      displayName: Publish source artifact
+      pool:
+        vmImage: ubuntu-22.04
+      steps:
+        - checkout: self
+          clean: true
+          path: s/self
+
+        - publish: $(Pipeline.Workspace)/s/self/${{ parameters.projectPath }}
+          artifact: bundle_source
+          displayName: Publish source artifact
+
+- stage: DeployDev
+  displayName: Deploy to Dev
+  dependsOn: PublishSource
+  condition: |
+    and(
+      succeeded(),
+      ne(variables['Build.Reason'], 'PullRequest'),
+      eq('${{ parameters.environment }}', 'dev'),
+      or(
+        eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+        and(
+          eq(variables['Build.Reason'], 'Manual'),
+          startsWith(variables['Build.SourceBranch'], 'refs/heads/')
+        )
+      )
+    )
+  variables:
+    - ${{ if eq(parameters.workspace, 'EU') }}:
+      - group: DBX_FND_EU_DEV
+    - ${{ if eq(parameters.workspace, 'US') }}:
+      - group: DBX_FND_US_DEV
+    - ${{ if ne(parameters.databricksClientId, '') }}:
+      - name: DATABRICKS_CLIENT_ID
+        value: ${{ parameters.databricksClientId }}
+  jobs:
+    - job: DeployDev
+      displayName: Validate and deploy to dev
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/databricks-bundle-deploy.yml
+          parameters:
+            target: dev
+            stageLabel: dev
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+
+- stage: DeployVal
+  displayName: Deploy to Val
+  dependsOn: PublishSource
+  condition: |
+    and(
+      succeeded(),
+      ne(variables['Build.Reason'], 'PullRequest'),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+      eq('${{ parameters.environment }}', 'val')
+    )
+  variables:
+    - ${{ if eq(parameters.workspace, 'EU') }}:
+      - group: DBX_FND_EU_VAL
+    - ${{ if eq(parameters.workspace, 'US') }}:
+      - group: DBX_FND_US_VAL
+    - ${{ if ne(parameters.databricksClientId, '') }}:
+      - name: DATABRICKS_CLIENT_ID
+        value: ${{ parameters.databricksClientId }}
+  jobs:
+    - job: DeployVal
+      displayName: Validate and deploy to val
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/databricks-bundle-deploy.yml
+          parameters:
+            target: val
+            stageLabel: val
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+
+- stage: DeployPrd
+  displayName: Deploy to Prd
+  dependsOn: PublishSource
+  ${{ if eq(parameters.projectPath, '') }}:
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest'),
+        startsWith(variables['Build.SourceBranch'], 'refs/tags/release/')
+      )
+  ${{ else }}:
+    condition: |
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest'),
+        startsWith(variables['Build.SourceBranch'], 'refs/tags/release/${{ parameters.projectPath }}/')
+      )
+  variables:
+    - ${{ if eq(parameters.workspace, 'EU') }}:
+      - group: DBX_FND_EU_PRD
+    - ${{ if eq(parameters.workspace, 'US') }}:
+      - group: DBX_FND_US_PRD
+    - ${{ if ne(parameters.databricksClientId, '') }}:
+      - name: DATABRICKS_CLIENT_ID
+        value: ${{ parameters.databricksClientId }}
+  jobs:
+    - job: ResolvePrdApprovers
+      displayName: Resolve PRD approvers from APPROVERS
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - checkout: self
+          clean: true
+          fetchTags: true
+          path: s/self
+
+        - checkout: cicdFramework
+          path: s/framework
+
+        - bash: |
+            set -euo pipefail
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_release_tag.sh"
+            ARGS=("$(Build.SourceBranch)")
+            PROJECT_PATH="${{ parameters.projectPath }}"
+            if [[ -n "$PROJECT_PATH" ]]; then
+              ARGS+=("$PROJECT_PATH")
+            fi
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_release_tag.sh" "${ARGS[@]}"
+          displayName: Validate release tag format
+          workingDirectory: $(Pipeline.Workspace)/s/self
+
+        - bash: |
+            set -euo pipefail
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh"
+            APPROVERS_ARGS=("$(Pipeline.Workspace)/s/self")
+            PROJECT_PATH="${{ parameters.projectPath }}"
+            if [[ -n "$PROJECT_PATH" ]]; then
+              APPROVERS_ARGS+=("$(Pipeline.Workspace)/s/self/${PROJECT_PATH}/APPROVERS")
+            fi
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/resolve_prd_approvers.sh" "${APPROVERS_ARGS[@]}"
+          name: resolveApprovers
+          displayName: Load PRD approvers from APPROVERS
+
+    - job: PrdApproval
+      displayName: Approve Deployment (Production Only)
+      dependsOn: ResolvePrdApprovers
+      variables:
+        PRD_APPROVERS: $[ dependencies.ResolvePrdApprovers.outputs['resolveApprovers.PRD_APPROVERS'] ]
+      pool: server
+      steps:
+        - task: ManualValidation@1
+          displayName: Approve production deployment
+          inputs:
+            notifyUsers: $(PRD_APPROVERS)
+            approvers: $(PRD_APPROVERS)
+            onTimeout: reject
+
+    - job: DeployPrd
+      displayName: Validate and deploy to prd
+      dependsOn: PrdApproval
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/databricks-bundle-deploy.yml
+          parameters:
+            target: prd
+            stageLabel: prd
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
