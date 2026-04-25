@@ -3,7 +3,7 @@ set -e
 
 WORKDIR=$1
 
-echo "Running Terraform Init in $WORKDIR"
+echo "Initializing Terragrunt in $WORKDIR"
 cd $WORKDIR
 
-terraform init
+terragrunt run-all init

@@ -3,7 +3,7 @@ set -e
 
 WORKDIR=$1
 
-echo "Running Terraform Apply"
+echo "Running Terragrunt Apply"
 cd $WORKDIR
 
-terraform apply -auto-approve tfplan
+terragrunt run-all apply -auto-approve

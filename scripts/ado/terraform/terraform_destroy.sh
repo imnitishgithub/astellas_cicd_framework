@@ -3,7 +3,7 @@ set -e
 
 WORKDIR=$1
 
-echo "Running Terraform Destroy"
+echo "Running Terragrunt Destroy"
 cd $WORKDIR
 
-terraform destroy -auto-approve
+terragrunt run-all destroy -auto-approve

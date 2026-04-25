@@ -2,9 +2,8 @@
 set -e
 
 WORKDIR=$1
-TFVARS=$2
 
-echo "Running Terraform Plan"
+echo "Running Terragrunt Plan in $WORKDIR"
 cd $WORKDIR
 
-terraform plan -var-file=$TFVARS -out=tfplan
+terragrunt run-all plan -out=tfplan

@@ -1,9 +1,8 @@
 parameters:
   workingDir: ''
-  tfvarsFile: ''
 
 steps:
   - bash: |
       chmod +x $(Pipeline.Workspace)/framework/scripts/ado/terraform/terraform_plan.sh
-      $(Pipeline.Workspace)/framework/scripts/ado/terraform/terraform_plan.sh ${{ parameters.workingDir }} ${{ parameters.tfvarsFile }}
-    displayName: Terraform Plan
+      $(Pipeline.Workspace)/framework/scripts/ado/terraform/terraform_plan.sh ${{ parameters.workingDir }}
+    displayName: Terragrunt Plan

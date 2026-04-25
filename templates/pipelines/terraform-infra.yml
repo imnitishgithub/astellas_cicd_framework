@@ -24,8 +24,9 @@ variables:
 
 jobs:
 
+# ---------------- VALIDATE ----------------
 - job: Validate
-  displayName: Terraform Validate
+  displayName: Validate (Terragrunt)
   pool:
     name: $(POOL_NAME)
 
@@ -38,11 +39,12 @@ jobs:
 
     - bash: |
         cd ${{ parameters.workingDir }}
-        terraform validate
+        terragrunt run-all validate
       displayName: Validate
 
+# ---------------- PLAN ----------------
 - job: Plan
-  displayName: Terraform Plan
+  displayName: Plan (Terragrunt)
   dependsOn: Validate
 
   steps:
@@ -51,8 +53,8 @@ jobs:
     - template: ../steps/terraform/terraform-plan.yml
       parameters:
         workingDir: ${{ parameters.workingDir }}
-        tfvarsFile: ${{ parameters.tfvarsFile }}
 
+# ---------------- APPROVAL ----------------
 - job: Approval
   displayName: Manual Approval
   dependsOn: Plan
@@ -63,8 +65,9 @@ jobs:
         instructions: "Approve Terraform Apply"
         onTimeout: reject
 
+# ---------------- APPLY ----------------
 - job: Apply
-  displayName: Terraform Apply
+  displayName: Apply (Terragrunt)
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', false)
 
@@ -75,8 +78,9 @@ jobs:
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
+# ---------------- DESTROY ----------------
 - job: Destroy
-  displayName: Terraform Destroy
+  displayName: Destroy (Terragrunt)
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', true)
 
