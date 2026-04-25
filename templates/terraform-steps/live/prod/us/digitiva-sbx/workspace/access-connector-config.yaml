@@ -1,3 +1,0 @@
-# Azure Databricks access connector (managed identity) in the environment resource group.
-access_connector:
-  name: "acd-digitiva-uc-dev-001"

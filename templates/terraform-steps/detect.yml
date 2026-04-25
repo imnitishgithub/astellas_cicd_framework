@@ -1,6 +1,0 @@
-stages:
-- stage: Detect_Terragrunt
-  jobs:
-  - job: detect
-    steps:
-    - script: echo "Detecting terragrunt changes..."
