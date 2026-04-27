@@ -7,15 +7,34 @@ set -euo pipefail
 # Phase 2 (optional): Create a venv, install project dependencies, and prepend to PATH.
 #
 # Usage:
-#   setup_python.sh <tools_directory>                    # toolcache only
-#   setup_python.sh <tools_directory> <project_directory> # toolcache + venv
+#   setup_python.sh <tools_directory>                                       # toolcache only (default 3.12)
+#   setup_python.sh <tools_directory> <project_directory>                   # toolcache + venv
+#   setup_python.sh <tools_directory> <project_directory> <python_version>  # pick 3.11 or 3.12
 
 tools_dir="${1:-${AGENT_TOOLSDIRECTORY:-}}"
 project_dir="${2:-}"
 
 # ── Phase 1: Seed toolcache ───────────────────────────────────────────
-py_ver="3.12.13"
-py_tag="3.12.13-22652080177"
+requested_version="${3:-3.12}"
+case "$requested_version" in
+  3.11)
+    py_ver="3.11.15"
+    py_tag="3.11.15-22631496413"
+    ;;
+  3.12)
+    py_ver="3.12.13"
+    py_tag="3.12.13-22652080177"
+    ;;
+  *)
+    echo "ERROR: unsupported pythonVersion '$requested_version'. Allowed: 3.11, 3.12" >&2
+    exit 1
+    ;;
+esac
+
+if [ "${LOOKUP_ONLY:-}" = "1" ]; then
+  echo "py_ver=$py_ver py_tag=$py_tag"
+  exit 0
+fi
 
 if [ -z "$tools_dir" ]; then
   echo "ERROR: agent tools directory not provided. Pass \$(Agent.ToolsDirectory) as arg 1." >&2

@@ -19,6 +19,25 @@ parameters:
   type: string
   default: ''
 
+- name: pythonVersion
+  type: string
+  default: '3.12'
+  values:
+    - '3.11'
+    - '3.12'
+
+- name: preDeploySteps
+  type: stepList
+  default: []
+
+- name: postDeploySteps
+  type: stepList
+  default: []
+
+- name: variableGroupPrefix
+  type: string
+  default: 'DBX_FND'
+
 stages:
 - stage: Validate
   displayName: PR Validation
@@ -27,10 +46,7 @@ stages:
     - job: ValidateDev
       displayName: Validate Dev
       variables:
-      - ${{ if eq(parameters.workspace, 'EU') }}:
-        - group: DBX_FND_EU_DEV
-      - ${{ if eq(parameters.workspace, 'US') }}:
-        - group: DBX_FND_US_DEV
+      - group: ${{ parameters.variableGroupPrefix }}_${{ parameters.workspace }}_DEV
       - ${{ if ne(parameters.databricksClientId, '') }}:
         - name: DATABRICKS_CLIENT_ID
           value: ${{ parameters.databricksClientId }}
@@ -43,14 +59,12 @@ stages:
             stageLabel: dev
             checkPermissions: false
             bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+            pythonVersion: ${{ parameters.pythonVersion }}
 
     - job: ValidateVal
       displayName: Validate Val
       variables:
-      - ${{ if eq(parameters.workspace, 'EU') }}:
-        - group: DBX_FND_EU_VAL
-      - ${{ if eq(parameters.workspace, 'US') }}:
-        - group: DBX_FND_US_VAL
+      - group: ${{ parameters.variableGroupPrefix }}_${{ parameters.workspace }}_VAL
       - ${{ if ne(parameters.databricksClientId, '') }}:
         - name: DATABRICKS_CLIENT_ID
           value: ${{ parameters.databricksClientId }}
@@ -63,14 +77,12 @@ stages:
             stageLabel: val
             checkPermissions: true
             bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+            pythonVersion: ${{ parameters.pythonVersion }}
 
     - job: ValidatePrd
       displayName: Validate Prd
       variables:
-      - ${{ if eq(parameters.workspace, 'EU') }}:
-        - group: DBX_FND_EU_PRD
-      - ${{ if eq(parameters.workspace, 'US') }}:
-        - group: DBX_FND_US_PRD
+      - group: ${{ parameters.variableGroupPrefix }}_${{ parameters.workspace }}_PRD
       - ${{ if ne(parameters.databricksClientId, '') }}:
         - name: DATABRICKS_CLIENT_ID
           value: ${{ parameters.databricksClientId }}
@@ -82,7 +94,8 @@ stages:
             target: prd
             stageLabel: prd
             checkPermissions: true
-            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}          
+            bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+            pythonVersion: ${{ parameters.pythonVersion }}
 
       
 - stage: PublishSource
@@ -147,10 +160,7 @@ stages:
       )
     )
   variables:
-    - ${{ if eq(parameters.workspace, 'EU') }}:
-      - group: DBX_FND_EU_DEV
-    - ${{ if eq(parameters.workspace, 'US') }}:
-      - group: DBX_FND_US_DEV
+    - group: ${{ parameters.variableGroupPrefix }}_${{ parameters.workspace }}_DEV
     - ${{ if ne(parameters.databricksClientId, '') }}:
       - name: DATABRICKS_CLIENT_ID
         value: ${{ parameters.databricksClientId }}
@@ -165,6 +175,9 @@ stages:
             target: dev
             stageLabel: dev
             bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+            pythonVersion: ${{ parameters.pythonVersion }}
+            preDeploySteps: ${{ parameters.preDeploySteps }}
+            postDeploySteps: ${{ parameters.postDeploySteps }}
 
 - stage: DeployVal
   displayName: Deploy to Val
@@ -177,10 +190,7 @@ stages:
       eq('${{ parameters.environment }}', 'val')
     )
   variables:
-    - ${{ if eq(parameters.workspace, 'EU') }}:
-      - group: DBX_FND_EU_VAL
-    - ${{ if eq(parameters.workspace, 'US') }}:
-      - group: DBX_FND_US_VAL
+    - group: ${{ parameters.variableGroupPrefix }}_${{ parameters.workspace }}_VAL
     - ${{ if ne(parameters.databricksClientId, '') }}:
       - name: DATABRICKS_CLIENT_ID
         value: ${{ parameters.databricksClientId }}
@@ -195,6 +205,9 @@ stages:
             target: val
             stageLabel: val
             bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+            pythonVersion: ${{ parameters.pythonVersion }}
+            preDeploySteps: ${{ parameters.preDeploySteps }}
+            postDeploySteps: ${{ parameters.postDeploySteps }}
 
 - stage: DeployPrd
   displayName: Deploy to Prd
@@ -214,10 +227,7 @@ stages:
         startsWith(variables['Build.SourceBranch'], 'refs/tags/release/${{ parameters.projectPath }}/')
       )
   variables:
-    - ${{ if eq(parameters.workspace, 'EU') }}:
-      - group: DBX_FND_EU_PRD
-    - ${{ if eq(parameters.workspace, 'US') }}:
-      - group: DBX_FND_US_PRD
+    - group: ${{ parameters.variableGroupPrefix }}_${{ parameters.workspace }}_PRD
     - ${{ if ne(parameters.databricksClientId, '') }}:
       - name: DATABRICKS_CLIENT_ID
         value: ${{ parameters.databricksClientId }}
@@ -284,3 +294,6 @@ stages:
             target: prd
             stageLabel: prd
             bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+            pythonVersion: ${{ parameters.pythonVersion }}
+            preDeploySteps: ${{ parameters.preDeploySteps }}
+            postDeploySteps: ${{ parameters.postDeploySteps }}
