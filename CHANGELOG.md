@@ -3,6 +3,18 @@
 All notable changes to the CI/CD framework are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.7.0] - 2026-04-27
+
+### Added
+- `variableGroupPrefix` parameter on `databricks-dab.yml`: lets consumers define the variable group prefix (default `'DBX_FND'`).
+- `pythonVersion` parameter on `databricks-dab.yml`: pins the Python version (`3.11` or `3.12`) used by the pipeline agent.
+- `preDeploySteps` parameter on `databricks-dab.yml`: custom steps to run in each `Deploy*` stage before the bundle deploy. Typical use: env-specific source file substitution, pre-flight checks.
+- `postDeploySteps` parameter on `databricks-dab.yml`: custom steps to run in each `Deploy*` stage after the bundle deploy. Typical use: notifications, smoke tests, tagging.
+
+### Changed
+- `scripts/ado/setup_python.sh` accepts an optional third positional arg for Python version.
+- `workspace` parameter on `databricks-dab.yml` now accepts any value (not limited to `EU` or `US`); variable group is resolved as `<variableGroupPrefix>_<workspace>_<env>`. New geographies (e.g. `JP`) require no framework change.
+
 ## [v0.6.0] - 2026-04-16
 
 ### Added                                                                  
@@ -105,6 +117,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Production deployment gating with `APPROVERS` file and `ManualValidation`
 - Helper scripts: `seed_python_toolcache.sh`, `install_databricks_cli.sh`, `run_bundle_command.sh`, `get_databricks_oidc_token.sh`
 
+[v0.7.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.6.0&targetVersion=GTv0.7.0
 [v0.6.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.5.0&targetVersion=GTv0.6.0
 [v0.5.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.4.0&targetVersion=GTv0.5.0
 [v0.4.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.3.0&targetVersion=GTv0.4.0

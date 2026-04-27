@@ -11,6 +11,18 @@ parameters:
   type: object
   default: []
 
+- name: pythonVersion
+  type: string
+  default: '3.12'
+
+- name: preDeploySteps
+  type: stepList
+  default: []
+
+- name: postDeploySteps
+  type: stepList
+  default: []
+
 steps:
 - checkout: cicdFramework
   path: s/framework
@@ -23,7 +35,8 @@ steps:
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh" \
       "$(Agent.ToolsDirectory)" \
-      "$(Pipeline.Workspace)/bundle_source"
+      "$(Pipeline.Workspace)/bundle_source" \
+      "${{ parameters.pythonVersion }}"
   displayName: Setup Python
 
 - template: install-dabs-helper.yml
@@ -35,6 +48,9 @@ steps:
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
   displayName: Install Databricks CLI
+
+- ${{ each step in parameters.preDeploySteps }}:
+  - ${{ step }}
 
 - bash: |
     set -euo pipefail
@@ -64,3 +80,6 @@ steps:
       DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
       SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+
+- ${{ each step in parameters.postDeploySteps }}:
+  - ${{ step }}

@@ -19,6 +19,10 @@ parameters:
   type: boolean
   default: false
 
+- name: pythonVersion
+  type: string
+  default: '3.12'
+
 steps:
 - checkout: self
   clean: true
@@ -33,7 +37,8 @@ steps:
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh" \
       "$(Agent.ToolsDirectory)" \
-      "$(Pipeline.Workspace)/s/self/${{ parameters.projectPath }}"
+      "$(Pipeline.Workspace)/s/self/${{ parameters.projectPath }}" \
+      "${{ parameters.pythonVersion }}"
   displayName: Setup Python
 
 - template: install-dabs-helper.yml
