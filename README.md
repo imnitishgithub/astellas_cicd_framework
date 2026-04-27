@@ -69,12 +69,12 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.6.0
+      ref: refs/tags/v0.7.0
 
 extends:
   template: templates/pipelines/databricks-dab.yml@cicdFramework
   parameters:
-    workspace: EU            # EU | US
+    workspace: EU            # any value; resolves to <variableGroupPrefix>_<workspace>_<env> group
     environment: dev         # dev | val | prd
     bundleRunJobNames:
       - my_post_deploy_job   # optional
@@ -88,7 +88,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.6.0
+      ref: refs/tags/v0.7.0
 
 extends:
   template: templates/pipelines/python-wheel.yml@cicdFramework
@@ -105,10 +105,39 @@ extends:
 
 **Parameters**
 
-- `workspace` (`EU` | `US`) default `EU`
+- `workspace` (string) default `EU` - any value; the matching `<variableGroupPrefix>_<workspace>_<env>` variable group must exist in ADO
 - `environment` (`dev` | `val` | `prd`) default `dev`
 - `bundleRunJobNames` (list) default `[]`
 - `databricksClientId` (string) default `''` - per-project Databricks SP application ID; overrides `DATABRICKS_CLIENT_ID` from the variable group when set
+- `variableGroupPrefix` (string) default `'DBX_FND'` - lets consumers define the variable group prefix.
+- `pythonVersion` (string) default `'3.12'` - pins the Python version (`3.11` or `3.12`) used by the pipeline agent.
+- `preDeploySteps` (stepList) default `[]` - custom steps to run in each `Deploy*` stage before the bundle deploy. Typical use: env-specific source file substitution, pre-flight checks.
+
+  ```yaml
+  extends:
+    template: templates/pipelines/databricks-dab.yml@cicdFramework
+    parameters:
+      preDeploySteps:
+        - task: Bash@3
+          displayName: 'Resolve dashboard variables'
+          inputs:
+            targetType: inline
+            script: |
+              cd $(Pipeline.Workspace)/bundle_source
+              bash scripts/replace_dashboard_vars.sh ${{ parameters.environment }}
+  ```
+
+- `postDeploySteps` (stepList) default `[]` - custom steps to run in each `Deploy*` stage after the bundle deploy. Typical use: notifications, smoke tests, tagging.
+
+  ```yaml
+  extends:
+    template: templates/pipelines/databricks-dab.yml@cicdFramework
+    parameters:
+      postDeploySteps:
+        - bash: |
+            echo "deploy complete for ${{ parameters.environment }}"
+          displayName: Post-deploy notify
+  ```
 
 **Stage flow**
 
