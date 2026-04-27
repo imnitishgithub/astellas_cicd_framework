@@ -6,3 +6,4 @@ steps:
       chmod +x $(Pipeline.Workspace)/framework/scripts/ado/terraform/terraform_destroy.sh
       $(Pipeline.Workspace)/framework/scripts/ado/terraform/terraform_destroy.sh ${{ parameters.workingDir }}
     displayName: Terragrunt Destroy
+
