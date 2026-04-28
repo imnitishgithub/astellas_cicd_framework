@@ -30,7 +30,7 @@ jobs:
         workingDir: ${{ parameters.workingDir }}
 
     - bash: |
-        cd ${{ parameters.workingDir }}
+        cd $(Build.SourcesDirectory)/${{ parameters.workingDir }}
         terragrunt run-all validate
       displayName: Validate
 
