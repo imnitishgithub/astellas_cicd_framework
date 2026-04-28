@@ -4,6 +4,7 @@ set -e
 WORKDIR=$1
 
 echo "Initializing Terragrunt in $WORKDIR"
-cd $WORKDIR
+
+cd $(Build.SourcesDirectory)/$WORKDIR
 
 terragrunt run-all init
