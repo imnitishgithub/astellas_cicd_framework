@@ -15,27 +15,13 @@ parameters:
   type: boolean
   default: false
 
-- name: bundleRunJobNames
-  type: object
-  default: []
-
-- name: projectPath
-  type: string
-  default: ''
-
-- name: databricksClientId
-  type: string
-  default: ''
-
-#variables:
-#  TF_IN_AUTOMATION: true
-
 jobs:
 
 # ---------------- VALIDATE ----------------
 - job: Validate
   displayName: Validate (Terragrunt)
   pool: "Azure Pipelines"
+
   steps:
     - checkout: self
 
@@ -52,6 +38,7 @@ jobs:
 - job: Plan
   displayName: Plan (Terragrunt)
   dependsOn: Validate
+  pool: "Azure Pipelines"
 
   steps:
     - checkout: self
@@ -63,8 +50,9 @@ jobs:
 # ---------------- APPROVAL ----------------
 - job: Approval
   displayName: Manual Approval
-  pool: "Azure Pipelines"
   dependsOn: Plan
+  pool: server
+
   steps:
     - task: ManualValidation@0
       inputs:
@@ -74,9 +62,9 @@ jobs:
 # ---------------- APPLY ----------------
 - job: Apply
   displayName: Apply (Terragrunt)
-  pool: "Azure Pipelines"
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', false)
+  pool: "Azure Pipelines"
 
   steps:
     - checkout: self
@@ -90,6 +78,7 @@ jobs:
   displayName: Destroy (Terragrunt)
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', true)
+  pool: "Azure Pipelines"
 
   steps:
     - checkout: self
