@@ -35,9 +35,7 @@ jobs:
 # ---------------- VALIDATE ----------------
 - job: Validate
   displayName: Validate (Terragrunt)
-  pool:
-    name: $(POOL_NAME)
-
+  pool: "ubuntu-latest"
   steps:
     - checkout: self
 
@@ -65,9 +63,8 @@ jobs:
 # ---------------- APPROVAL ----------------
 - job: Approval
   displayName: Manual Approval
-  pool: ubuntu-latest
+  pool: "ubuntu-latest"
   dependsOn: Plan
-
   steps:
     - task: ManualValidation@0
       inputs:
@@ -77,6 +74,7 @@ jobs:
 # ---------------- APPLY ----------------
 - job: Apply
   displayName: Apply (Terragrunt)
+  pool: "ubuntu-latest"
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', false)
 
