@@ -712,6 +712,7 @@ def _transformation_pipeline_resource_from_row(
     wheel_path = _build_transformation_framework_wheel_path(bundle.variables.get("transformation_framework_wheel_version"), bundle.target)
     catalog = bundle.variables.get("catalog")
     schema = bundle.variables.get("schema")
+    transformation_output_path = bundle.variables.get("output_generated_sql", "")
     env = bundle.target
     dev_mode = False
     cluster_policy_id = (
@@ -728,6 +729,7 @@ def _transformation_pipeline_resource_from_row(
         "transformation.env": env,
         "transformation.catalog": catalog,
         "transformation.schema": schema,
+        "transformation.output_sql_path": transformation_output_path,
     }
 
     # Merge extra config from TSV
