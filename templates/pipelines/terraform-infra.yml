@@ -3,9 +3,9 @@ parameters:
   type: string
   default: dev
 
-- name: workspace
+- name: region
   type: string
-  default: EU
+  default: jp
 
 - name: bundleRunJobNames
   type: object
