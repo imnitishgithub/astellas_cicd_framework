@@ -65,6 +65,8 @@ jobs:
 # ---------------- APPROVAL ----------------
 - job: Approval
   displayName: Manual Approval
+  pool:
+  vmImage: ubuntu-22.04
   dependsOn: Plan
 
   steps:
