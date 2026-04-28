@@ -4,6 +4,7 @@ set -e
 WORKDIR=$1
 
 echo "Running Terragrunt Destroy"
-cd $WORKDIR
+
+cd $(Build.SourcesDirectory)/$WORKDIR
 
 terragrunt run-all destroy -auto-approve
