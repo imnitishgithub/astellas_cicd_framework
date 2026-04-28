@@ -74,8 +74,7 @@ jobs:
 # ---------------- APPLY ----------------
 - job: Apply
   displayName: Apply (Terragrunt)
-  #pool: "Azure Pipelines"
-  pool: server
+  pool: "Azure Pipelines"
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', false)
 
