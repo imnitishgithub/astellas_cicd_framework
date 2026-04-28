@@ -28,7 +28,7 @@ parameters:
   default: ''
 
 variables:
-  TF_IN_AUTOMATION: true
+#  TF_IN_AUTOMATION: true
 
 jobs:
 
