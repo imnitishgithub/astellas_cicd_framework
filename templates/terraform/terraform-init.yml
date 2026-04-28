@@ -2,7 +2,10 @@ parameters:
   workingDir: ''
 
 steps:
+  - checkout: self
+  - checkout: framework
+
   - bash: |
-      chmod +x $(Pipeline.Workspace)/framework/scripts/ado/terraform/terraform_init.sh
-      $(Pipeline.Workspace)/framework/scripts/ado/terraform/terraform_init.sh ${{ parameters.workingDir }}
+      chmod +x $(Pipeline.Workspace)/s/framework/scripts/ado/terraform/terraform_init.sh
+      $(Pipeline.Workspace)/s/framework/scripts/ado/terraform/terraform_init.sh ${{ parameters.workingDir }}
     displayName: Terragrunt Init
