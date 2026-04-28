@@ -6,6 +6,6 @@ steps:
   - checkout: cicdFramework
 
   - bash: |
-      chmod +x $(Pipeline.Workspace)/s/framework/scripts/ado/terraform/terraform_apply.sh
-      $(Pipeline.Workspace)/s/framework/scripts/ado/terraform/terraform_apply.sh ${{ parameters.workingDir }}
+      chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_apply.sh
+      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_apply.sh ${{ parameters.workingDir }}
     displayName: Terragrunt Apply
