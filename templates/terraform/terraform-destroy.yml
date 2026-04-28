@@ -3,7 +3,7 @@ parameters:
 
 steps:
   - checkout: self
-  - checkout: framework
+  - checkout: cicdFramework
 
   - bash: |
       chmod +x $(Pipeline.Workspace)/s/framework/scripts/ado/terraform/terraform_destroy.sh
