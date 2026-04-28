@@ -3,12 +3,12 @@ parameters:
 
 steps:
   - checkout: self
-  #- checkout: cicdFramework
+  - checkout: cicdFramework
 
   - bash: |
       echo "=== DEBUG PATH ==="
       ls -R $(Pipeline.Workspace)/s
 
-      chmod +x $(Pipeline.Workspace)/s/scripts/ado/terraform/terraform_init.sh
-      $(Pipeline.Workspace)/s/scripts/ado/terraform/terraform_init.sh ${{ parameters.workingDir }}
+      chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh
+      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh ${{ parameters.workingDir }}
     displayName: Terragrunt Init
