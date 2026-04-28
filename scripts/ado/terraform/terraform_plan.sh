@@ -4,8 +4,7 @@ set -e
 WORKDIR=$1
 
 echo "Running Terragrunt Plan"
-echo "Repo root: $BUILD_SOURCESDIRECTORY"
 
-cd $BUILD_SOURCESDIRECTORY/$WORKDIR
+cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/$WORKDIR
 
 terragrunt run-all plan -out=tfplan
