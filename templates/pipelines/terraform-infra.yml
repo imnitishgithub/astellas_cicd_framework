@@ -7,6 +7,14 @@ parameters:
   type: string
   default: jp
 
+- name: workingDir
+  type: string
+  default: "live/dev/jp/digitiva-sbx"
+
+- name: destroy
+  type: boolean
+  default: false
+
 - name: bundleRunJobNames
   type: object
   default: []
