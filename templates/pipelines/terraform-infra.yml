@@ -35,7 +35,8 @@ jobs:
 # ---------------- VALIDATE ----------------
 - job: Validate
   displayName: Validate (Terragrunt)
-  pool: "Azure Pipelines"
+  #pool: "Azure Pipelines"
+  pool: server
   steps:
     - checkout: self
 
@@ -63,7 +64,8 @@ jobs:
 # ---------------- APPROVAL ----------------
 - job: Approval
   displayName: Manual Approval
-  pool: "Azure Pipelines"
+  #pool: "Azure Pipelines"
+  pool: server
   dependsOn: Plan
   steps:
     - task: ManualValidation@0
@@ -74,7 +76,8 @@ jobs:
 # ---------------- APPLY ----------------
 - job: Apply
   displayName: Apply (Terragrunt)
-  pool: "Azure Pipelines"
+  #pool: "Azure Pipelines"
+  pool: server
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', false)
 
