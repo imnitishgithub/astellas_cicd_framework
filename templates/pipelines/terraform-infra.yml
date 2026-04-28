@@ -27,7 +27,7 @@ parameters:
   type: string
   default: ''
 
-variables:
+#variables:
 #  TF_IN_AUTOMATION: true
 
 jobs:
