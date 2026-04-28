@@ -3,7 +3,7 @@ parameters:
 
 steps:
   - checkout: self
-  - checkout: framework
+  - checkout: cicdFramework
 
   - bash: |
       echo "=== DEBUG PATH ==="
