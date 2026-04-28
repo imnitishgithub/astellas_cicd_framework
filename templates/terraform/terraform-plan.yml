@@ -3,10 +3,9 @@ parameters:
 
 steps:
   - checkout: self
-  - checkout: framework
+  - checkout: cicdFramework
 
   - bash: |
       chmod +x $(Pipeline.Workspace)/s/framework/scripts/ado/terraform/terraform_plan.sh
       $(Pipeline.Workspace)/s/framework/scripts/ado/terraform/terraform_plan.sh ${{ parameters.workingDir }}
     displayName: Terragrunt Plan
-    
