@@ -65,7 +65,7 @@ jobs:
 # ---------------- APPROVAL ----------------
 - job: Approval
   displayName: Manual Approval
-  pool: ubuntu-22.04
+  pool: ubuntu-latest
   dependsOn: Plan
 
   steps:
