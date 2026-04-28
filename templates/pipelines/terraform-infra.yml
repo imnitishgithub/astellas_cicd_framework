@@ -41,7 +41,7 @@ jobs:
   steps:
     - checkout: self
 
-    - template: ../steps/terraform/terraform-init.yml
+    - template: ../terraform/terraform-init.yml
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
@@ -58,7 +58,7 @@ jobs:
   steps:
     - checkout: self
 
-    - template: ../steps/terraform/terraform-plan.yml
+    - template: ../terraform/terraform-plan.yml
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
@@ -82,7 +82,7 @@ jobs:
   steps:
     - checkout: self
 
-    - template: ../steps/terraform/terraform-apply.yml
+    - template: ../terraform/terraform-apply.yml
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
@@ -95,6 +95,6 @@ jobs:
   steps:
     - checkout: self
 
-    - template: ../steps/terraform/terraform-destroy.yml
+    - template: ../terraform/terraform-destroy.yml
       parameters:
         workingDir: ${{ parameters.workingDir }}
