@@ -35,7 +35,7 @@ jobs:
 # ---------------- VALIDATE ----------------
 - job: Validate
   displayName: Validate (Terragrunt)
-  pool: "ubuntu-latest"
+  pool: "Azure Pipelines"
   steps:
     - checkout: self
 
@@ -63,7 +63,7 @@ jobs:
 # ---------------- APPROVAL ----------------
 - job: Approval
   displayName: Manual Approval
-  pool: "ubuntu-latest"
+  pool: "Azure Pipelines"
   dependsOn: Plan
   steps:
     - task: ManualValidation@0
@@ -74,7 +74,7 @@ jobs:
 # ---------------- APPLY ----------------
 - job: Apply
   displayName: Apply (Terragrunt)
-  pool: "ubuntu-latest"
+  pool: "Azure Pipelines"
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', false)
 
