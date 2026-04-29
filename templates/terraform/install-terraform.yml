@@ -2,7 +2,54 @@ parameters:
   terraformVersion: '1.5.7'
 
 steps:
-  - task: TerraformInstaller@1
-    inputs:
-      terraformVersion: ${{ parameters.terraformVersion }}
-    displayName: Install Terraform
+
+# ---------------- CACHE ----------------
+- task: Cache@2
+  displayName: Cache Terraform Binary
+  inputs:
+    key: 'terraform | "$(Agent.OS)" | ${{ parameters.terraformVersion }}'
+    path: $(Pipeline.Workspace)/terraform-bin
+
+# ---------------- INSTALL UNZIP (SAFE) ----------------
+- bash: |
+    echo "Checking unzip..."
+
+    if ! command -v unzip &> /dev/null
+    then
+      echo "Installing unzip..."
+      sudo apt-get update
+      sudo apt-get install -y unzip
+    else
+      echo "unzip already installed"
+    fi
+  displayName: Ensure unzip
+
+# ---------------- INSTALL TERRAFORM ----------------
+- bash: |
+    set -e
+
+    TF_VERSION=${{ parameters.terraformVersion }}
+    INSTALL_DIR="$(Pipeline.Workspace)/terraform-bin"
+
+    mkdir -p $INSTALL_DIR
+
+    if [ -f "$INSTALL_DIR/terraform" ]; then
+      echo "Terraform already cached. Skipping download."
+    else
+      echo "Downloading Terraform v$TF_VERSION..."
+
+      wget https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip
+
+      unzip terraform_${TF_VERSION}_linux_amd64.zip
+
+      chmod +x terraform
+      mv terraform $INSTALL_DIR/
+
+      echo "Terraform installed in cache directory."
+    fi
+
+    echo "Adding Terraform to PATH..."
+    export PATH=$INSTALL_DIR:$PATH
+
+    terraform version
+  displayName: Install Terraform
