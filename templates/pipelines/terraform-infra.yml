@@ -25,103 +25,67 @@ parameters:
 
 jobs:
 
-# ---------------- VALIDATE ----------------
 - job: Validate
-  displayName: Validate (Terragrunt)
-  pool: "Azure Pipelines"
-
+  pool: $(POOL_NAME)
   steps:
     - checkout: self
+    - checkout: cicdFramework
 
-    - template: ../terraform/install-terraform.yml
-      parameters:
-        terraformVersion: ${{ parameters.terraformVersion }}
-
-    - template: ../terraform/install-terragrunt.yml
-      parameters:
-        terragruntVersion: ${{ parameters.terragruntVersion }}
+    - template: ../terraform/install-tools.yml
 
     - template: ../terraform/terraform-init.yml
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
     - bash: |
-        cd $(Build.SourcesDirectory)/${{ parameters.workingDir }}
+        cd $(Pipeline.Workspace)/s/$(Build.Repository.Name)/${{ parameters.workingDir }}
         terragrunt run-all validate
       displayName: Validate
 
-# ---------------- PLAN ----------------
 - job: Plan
-  displayName: Plan (Terragrunt)
   dependsOn: Validate
-  pool: "Azure Pipelines"
-
+  pool: $(POOL_NAME)
   steps:
     - checkout: self
+    - checkout: cicdFramework
 
-    - template: ../terraform/install-terraform.yml
-      parameters:
-        terraformVersion: ${{ parameters.terraformVersion }}
-
-    - template: ../terraform/install-terragrunt.yml
-      parameters:
-        terragruntVersion: ${{ parameters.terragruntVersion }}
+    - template: ../terraform/install-tools.yml
 
     - template: ../terraform/terraform-plan.yml
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
-# ---------------- APPROVAL ----------------
 - job: Approval
-  displayName: Manual Approval
   dependsOn: Plan
   pool: server
-
   steps:
     - task: ManualValidation@0
       inputs:
-        instructions: "Approve Terraform Apply"
-        onTimeout: reject
+        instructions: "Approve Apply"
 
-# ---------------- APPLY ----------------
 - job: Apply
-  displayName: Apply (Terragrunt)
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', false)
-  pool: "Azure Pipelines"
-
+  pool: $(POOL_NAME)
   steps:
     - checkout: self
+    - checkout: cicdFramework
 
-    - template: ../terraform/install-terraform.yml
-      parameters:
-        terraformVersion: ${{ parameters.terraformVersion }}
-
-    - template: ../terraform/install-terragrunt.yml
-      parameters:
-        terragruntVersion: ${{ parameters.terragruntVersion }}
+    - template: ../terraform/install-tools.yml
 
     - template: ../terraform/terraform-apply.yml
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
-# ---------------- DESTROY ----------------
 - job: Destroy
-  displayName: Destroy (Terragrunt)
   dependsOn: Approval
   condition: eq('${{ parameters.destroy }}', true)
-  pool: "Azure Pipelines"
-
+  pool: $(POOL_NAME)
   steps:
     - checkout: self
+    - checkout: cicdFramework
 
-    - template: ../terraform/install-terraform.yml
-      parameters:
-        terraformVersion: ${{ parameters.terraformVersion }}
-
-    - template: ../terraform/install-terragrunt.yml
-      parameters:
-        terragruntVersion: ${{ parameters.terragruntVersion }}
+    - template: ../terraform/install-tools.yml
 
     - template: ../terraform/terraform-destroy.yml
       parameters:
