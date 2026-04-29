@@ -1,0 +1,14 @@
+parameters:
+  terraformVersion: '1.5.7'
+  terragruntVersion: '0.57.0'
+
+steps:
+  - bash: |
+      chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/install_terraform.sh
+      chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/install_terragrunt.sh
+
+      export PIPELINE_WORKSPACE=$(Pipeline.Workspace)
+
+      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/install_terraform.sh ${{ parameters.terraformVersion }}
+      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/install_terragrunt.sh ${{ parameters.terragruntVersion }}
+    displayName: Install Terraform & Terragrunt
