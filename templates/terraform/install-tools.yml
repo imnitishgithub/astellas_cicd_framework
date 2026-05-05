@@ -1,5 +1,5 @@
 parameters:
-  terraformVersion: '1.5.7'
+  terraformVersion: '1.8.5'
   terragruntVersion: '0.57.0'
 
 steps:
