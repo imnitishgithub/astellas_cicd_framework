@@ -758,7 +758,10 @@ def _manage_tags_(conf: dict, operation: str = None, bundle: dict = {}) -> dict:
 
     base_tags = {
         "ingestion_framework_version": bundle.variables.get("ingestion_framework_wheel_version"),
-        "transformation_framework_version": bundle.variables.get("transformation_framework_wheel_version")
+        "transformation_framework_version": bundle.variables.get("transformation_framework_wheel_version"),
+        "domain": bundle.variables.get("domain_tag", "missing_domain_tag"),
+        "subdomain": bundle.variables.get("subdomain_tag", "missing_subdomain_tag"),
+        "region": bundle.variables.get("region_tag", "missing_region_tag"),
         }
 
     if operation:
