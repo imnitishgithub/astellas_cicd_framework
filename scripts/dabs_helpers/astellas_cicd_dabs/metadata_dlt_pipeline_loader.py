@@ -56,7 +56,7 @@ def _pipeline_cluster(
     )
 
 
-PIPELINE_PRESETS = {"small": 2, "medium": 5, "large": 10}
+PIPELINE_PRESETS = {"small": 3, "medium": 5, "large": 8}
 
 
 ####################### Pipeline Cluster Resolution #######################
@@ -73,6 +73,7 @@ def resolve_pipeline_cluster(
     *,
     policy_id: Optional[str] = None,
     node_type_id: str = DEFAULT_PIPELINE_NODE,
+    region: Optional[str] = None
 ) -> Optional[PipelineCluster]:
     """
     Returns a PipelineCluster object for a given cluster_key.
@@ -83,12 +84,13 @@ def resolve_pipeline_cluster(
         return None
     key = cluster_key.strip().lower()
     max_workers = PIPELINE_PRESETS.get(key)
+    cluster_parameters = _assign_cluster_values(key, region)
     if max_workers is None:
         return None
     return _pipeline_cluster(
-        node_type_id=node_type_id,
-        min_workers=1,
-        max_workers=max_workers,
+        node_type_id=cluster_parameters["node_type"],
+        min_workers=cluster_parameters["min_workers"],
+        max_workers=cluster_parameters["max_workers"],
         policy_id=policy_id,
     )
 
@@ -215,6 +217,33 @@ class PipelineConfigLoader:
 # ----------------------------
 # Helpers
 # ----------------------------
+
+def _assign_cluster_values(cluster_key: Optional[str], region: str = None):
+    """
+    Based on cluster key return cluster values
+    """
+    prefix = "a" if region == "us" else ""
+    if str(cluster_key).lower() == "small":
+        node_type = f"Standard_D4{prefix}ds_v5"
+        driver_node_type_id = f"Standard_D4{prefix}ds_v5"
+        min_workers = 1
+        max_workers = 3
+    elif str(cluster_key).lower() == "large":
+        node_type = f"Standard_D16{prefix}ds_v5"
+        driver_node_type_id = f"Standard_D16{prefix}ds_v5"
+        min_workers = 1
+        max_workers = 8
+    else:
+        node_type = f"Standard_D8{prefix}ds_v5"
+        driver_node_type_id = f"Standard_D8{prefix}ds_v5"
+        min_workers = 1
+        max_workers = 5
+    return {
+        "node_type": node_type,
+        "driver_node_type_id": driver_node_type_id,
+        "min_workers": min_workers,
+        "max_workers": max_workers,
+    }
 
 def _bundle_bool(bundle: Bundle, name: str, default: bool = True) -> bool:
     v = bundle.variables.get(name, default)
@@ -351,13 +380,14 @@ def _apply_cluster(
     pipeline: Dict[str, Any],
     cluster_key: Optional[str],
     policy_id: Optional[str] = None,
+    region: Optional[str] = None
 ) -> None:
     """
     Uses resolve_pipeline_cluster().
     - blank/serverless => serverless pipeline
     - otherwise => attach pipeline cluster preset
     """
-    pc = resolve_pipeline_cluster(cluster_key, policy_id=policy_id)
+    pc = resolve_pipeline_cluster(cluster_key, policy_id=policy_id, region=region)
     if pc is None:
         pipeline["serverless"] = True
         pipeline.pop("clusters", None)
@@ -383,19 +413,27 @@ JOB_CLUSTER_SPARK_VERSION = "16.4.x-scala2.13"
 
 def _build_job_clusters(
     policy_id: Optional[str] = None,
+    cluster_key: Optional[str] = None,
+    region: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Builds the job-level cluster definitions.
     These are referenced by tasks via job_cluster_key.
     """
     clusters = []
+    
+    
+    cluster_parameters = _assign_cluster_values(
+        cluster_key=cluster_key, region=region
+        )
+    
     new_cluster = {
         "spark_version": "16.4.x-scala2.13",
-        "node_type_id": "Standard_D8ds_v5",
-        "driver_node_type_id": "Standard_D8ds_v5",
+        "node_type_id": cluster_parameters["node_type"],
+        "driver_node_type_id": cluster_parameters["driver_node_type_id"],
         "autoscale": {
-            "min_workers": 1,
-            "max_workers": 5,
+            "min_workers": cluster_parameters["min_workers"],
+            "max_workers": cluster_parameters["max_workers"],
         },
         "spark_conf": {
             "spark.databricks.hive.metastore.glueCatalog.enabled": "false"
@@ -405,7 +443,7 @@ def _build_job_clusters(
         new_cluster["policy_id"] = policy_id
     clusters.append(
         {
-            "job_cluster_key": "medium",
+            "job_cluster_key": cluster_key,
             "new_cluster": new_cluster,
         }
     )
@@ -464,7 +502,7 @@ def _check_fivetran_task() -> Dict[str, Any]:
         },
     }
 
-def _fivetran_sync_task(bundle: Bundle) -> Dict[str, Any]:
+def _fivetran_sync_task(bundle: Bundle, cluster_key:str) -> Dict[str, Any]:
     """
     Task 3: Run fivetran sync — only when condition is true
     (fivetran_connection_ids is not empty).
@@ -479,7 +517,7 @@ def _fivetran_sync_task(bundle: Bundle) -> Dict[str, Any]:
         "depends_on": [
             {"task_key": "check_fivetran_needed", "outcome": "true"},
         ],
-        "job_cluster_key": "medium",
+        "job_cluster_key": cluster_key,
         "notebook_task": {
             "notebook_path": "/Workspace/Shared/astellas_engine_utilities/run_fivetran_sync",
             "base_parameters": {
@@ -609,7 +647,7 @@ def _job_resource_from_row(
     
     if str(row.requires_fivetran).strip().lower() == "true":
         tasks.append(_check_fivetran_task())
-        tasks.append(_fivetran_sync_task(bundle))
+        tasks.append(_fivetran_sync_task(bundle, row.cluster_key))
     
     if str(row.requires_ingestion).strip().lower() == "true":
         pipeline_id_ref = f"${{resources.pipelines.{pipeline_keys.get('ingestion_pipeline_key')}.id}}"
@@ -631,9 +669,13 @@ def _job_resource_from_row(
         (bundle.variables.get("cluster_policy_id") or "").strip() or None
     )
 
+
     job = {
         "name": f"{row.pipeline_group}_ingestion_job",
-        "job_clusters": _build_job_clusters(policy_id=cluster_policy_id),
+        "job_clusters": _build_job_clusters(
+            policy_id=cluster_policy_id,
+            cluster_key=row.cluster_key,
+            region=bundle.variables.get("region") or ""),
         "tasks": tasks,
         "tags": _manage_tags_(row.pipeline_config, bundle=bundle),
     }
@@ -705,7 +747,11 @@ def _ingestion_pipeline_resource_from_row(
         "environment": {"dependencies": [wheel_path]},
     }
 
-    _apply_cluster(pipeline, row.cluster_key, policy_id=cluster_policy_id)
+    _apply_cluster(
+        pipeline,
+        row.cluster_key,
+        policy_id=cluster_policy_id,
+        region=bundle.variables.get("region") or "")
     return pipeline
 
 def _transformation_pipeline_resource_from_row(
