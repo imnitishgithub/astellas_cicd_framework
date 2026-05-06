@@ -642,6 +642,16 @@ def _job_resource_from_row(
     _apply_notifications(job, row.notifications_type, row.notifications_value)
     return job
 
+def _assign_development_prefix(bundle: Bundle) -> str:
+    """
+    Creates a development prefix for the metadata table based on
+    astellas_deployment_mode value
+    """
+    astellas_deployment_mode = bundle.variables.get(
+        "astellas_deployment_mode", "production_mode"
+    )
+    return "_" + bundle.target if astellas_deployment_mode != "production_mode" else ""
+
 def _ingestion_pipeline_resource_from_row(
     row: PipelineRow, bundle: Bundle
 ) -> Dict[str, Any]:
@@ -666,10 +676,13 @@ def _ingestion_pipeline_resource_from_row(
         (bundle.variables.get("cluster_policy_id") or "").strip() or None
     )
 
+    development_prefix = _assign_development_prefix(bundle=bundle)        
+
     metadata_table = (
         f"framework_operations_{bundle.target}"
-        f".ingestion_framework.pipeline_operations_to_ingest"
+        f".ingestion_framework.pipeline_operations_to_ingest{development_prefix}"
     )
+
 
     conf = {
         "ingestion.pipeline_group": row.pipeline_group,
@@ -719,8 +732,12 @@ def _transformation_pipeline_resource_from_row(
         (bundle.variables.get("cluster_policy_id") or "").strip() or None
     )
 
-    # Build metadata table from target (same pattern as ingestion repo)
-    metadata_table = f"framework_operations_{bundle.target}.ingestion_framework.pipeline_operations_to_ingest"
+    development_prefix = _assign_development_prefix(bundle=bundle)        
+
+    metadata_table = (
+        f"framework_operations_{bundle.target}"
+        f".ingestion_framework.pipeline_operations_to_ingest{development_prefix}"
+    )
 
     # Configuration passed to notebook via spark.confgit
     conf = {
