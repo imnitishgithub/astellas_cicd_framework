@@ -1,14 +1,40 @@
 parameters:
   workingDir: ''
+  azureServiceConnection: 'AZURE-SERVICE-CONNECTION'
 
 steps:
   - checkout: self
   - checkout: cicdFramework
 
+  # Azure Login
+  - task: AzureCLI@2
+    displayName: Azure Login
+    inputs:
+      azureSubscription: '${{ parameters.azureServiceConnection }}'
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        echo "=== VERIFY AZURE LOGIN ==="
+        az account show
+
+  # Clean Terraform/Terragrunt Cache
+  - bash: |
+      echo "=== CLEAN TERRAFORM CACHE ==="
+
+      find . -type d -name ".terragrunt-cache" -exec rm -rf {} +
+      find . -type d -name ".terraform" -exec rm -rf {} +
+      find . -name ".terraform.lock.hcl" -delete
+
+    displayName: Clean Terraform Cache
+
+  # Terragrunt Init
   - bash: |
       echo "=== DEBUG PATH ==="
+
       ls -R $(Pipeline.Workspace)/s
 
       chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh
+
       $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh ${{ parameters.workingDir }}
+
     displayName: Terragrunt Init
