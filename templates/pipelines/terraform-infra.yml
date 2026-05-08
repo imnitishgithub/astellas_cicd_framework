@@ -18,10 +18,10 @@ parameters:
 - name: terraformVersion
   type: string
   default: '1.8.0'
-  
+
 - name: terragruntVersion
   type: string
-  default: '0.57.0'  
+  default: '0.57.0'
 
 jobs:
 
@@ -42,9 +42,12 @@ jobs:
         terragrunt run-all validate
       displayName: Validate
 
+
 - job: Plan
   dependsOn: Validate
+  condition: succeeded()
   pool: $(POOL_NAME)
+
   steps:
     - checkout: self
     - checkout: cicdFramework
@@ -55,18 +58,30 @@ jobs:
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
+
 - job: Approval
   dependsOn: Plan
+  condition: succeeded()
   pool: server
+
   steps:
     - task: ManualValidation@0
+      timeoutInMinutes: 1440
       inputs:
-        instructions: "Approve Apply"
+        instructions: "Approve Terraform Apply/Destroy"
+        onTimeout: reject
+
 
 - job: Apply
   dependsOn: Approval
-  condition: eq('${{ parameters.destroy }}', false)
+
+  condition: and(
+    succeeded(),
+    eq('${{ parameters.destroy }}', false)
+  )
+
   pool: $(POOL_NAME)
+
   steps:
     - checkout: self
     - checkout: cicdFramework
@@ -77,10 +92,17 @@ jobs:
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
+
 - job: Destroy
   dependsOn: Approval
-  condition: eq('${{ parameters.destroy }}', true)
+
+  condition: and(
+    succeeded(),
+    eq('${{ parameters.destroy }}', true)
+  )
+
   pool: $(POOL_NAME)
+
   steps:
     - checkout: self
     - checkout: cicdFramework
