@@ -14,8 +14,8 @@ which terragrunt || true
 
 cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/$WORKDIR
 
-find . -type d -name ".terragrunt-cache" -exec rm -rf {} +
-find . -type d -name ".terraform" -exec rm -rf {} +
-find . -name ".terraform.lock.hcl" -delete
+#find . -type d -name ".terragrunt-cache" -exec rm -rf {} +
+#find . -type d -name ".terraform" -exec rm -rf {} +
+#find . -name ".terraform.lock.hcl" -delete
 
 terragrunt run-all init -upgrade
