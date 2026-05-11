@@ -26,4 +26,10 @@ export ARM_SUBSCRIPTION_ID=$ARM_SUBSCRIPTION_ID
 
 export TG_NON_INTERACTIVE=true
 
-terragrunt run-all apply -auto-approve
+
+terragrunt run-all init -upgrade
+
+terragrunt run-all apply -auto-approve \
+  $PIPELINE_WORKSPACE/tfplan/tfplan
+
+echo "Terraform Apply completed successfully"
