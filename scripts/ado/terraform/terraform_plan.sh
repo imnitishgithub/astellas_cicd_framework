@@ -29,6 +29,9 @@ export TG_NON_INTERACTIVE=true
 # Create artifact directory
 mkdir -p $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan
 
+# Init
+terragrunt run-all init -upgrade
+
 # Plan
 terragrunt run-all plan \
  -out=$BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan/tfplan
