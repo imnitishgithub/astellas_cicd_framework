@@ -58,6 +58,10 @@ jobs:
       parameters:
         workingDir: ${{ parameters.workingDir }}
 
+    - publish: $(Build.ArtifactStagingDirectory)/tfplan
+      artifact: tfplan
+      displayName: Publish Plan Artifact         
+
 
 - job: Approval
   dependsOn: Plan
@@ -85,6 +89,10 @@ jobs:
   steps:
     - checkout: self
     - checkout: cicdFramework
+
+    - download: current
+      artifact: tfplan
+      displayName: Download Plan Artifact 
 
     - template: ../terraform/install-tools.yml
 
