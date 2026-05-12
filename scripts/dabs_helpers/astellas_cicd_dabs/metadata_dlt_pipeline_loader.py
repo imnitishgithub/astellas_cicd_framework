@@ -53,6 +53,7 @@ def _pipeline_cluster(
             mode=ENHANCED,
         ),
         policy_id=policy if policy else None,
+        spark_conf={"spark.databricks.acl.needAdminPermissionToViewLogs":"false"}
     )
 
 
