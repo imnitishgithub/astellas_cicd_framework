@@ -332,8 +332,8 @@ def _apply_schedule(
         }
         resource.pop("schedule", None)
         return
-
-	if t_type in {"table_update", "table-update", "tableupdate"}:
+    
+    if t_type in {"table_update", "table-update", "tableupdate"}:
         # Accepts either:
         #   - A plain list of table names: ["catalog.schema.table1", "catalog.schema.table2"]
         #   - A dict with optional overrides: {"table_names": [...], "condition": "...", ...}
