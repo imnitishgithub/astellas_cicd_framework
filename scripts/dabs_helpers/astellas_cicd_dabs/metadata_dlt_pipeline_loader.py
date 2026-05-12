@@ -333,6 +333,50 @@ def _apply_schedule(
         resource.pop("schedule", None)
         return
 
+	if t_type in {"table_update", "table-update", "tableupdate"}:
+        # Accepts either:
+        #   - A plain list of table names: ["catalog.schema.table1", "catalog.schema.table2"]
+        #   - A dict with optional overrides: {"table_names": [...], "condition": "...", ...}
+        opts = file_arrival_trigger_options or {}
+
+        # If input is already a list, treat it as table_names directly
+        if isinstance(opts, list):
+            table_names = [str(t).strip() for t in opts if str(t).strip()]
+        elif isinstance(opts, dict):
+            table_names = opts.get("table_names", [])
+            if isinstance(table_names, str):
+                table_names = [t.strip() for t in table_names.split(",") if t.strip()]
+        else:
+            table_names = []
+
+        if not table_names:
+            raise ValueError(
+                "trigger_type is table_update but no table names provided. "
+                "Set file_arrival_trigger_options to a JSON list of table names."
+            )
+
+        # Defaults: ANY_UPDATED, 120s min between triggers, 60s wait after last change
+        condition = "ANY_UPDATED"
+        min_time = 120
+        wait_after = 60
+
+        # Allow overrides if dict was provided
+        if isinstance(opts, dict):
+            condition = str(opts.get("condition", condition)).strip().upper()
+            min_time = _int_maybe(opts.get("min_time_between_triggers_seconds")) or min_time
+            wait_after = _int_maybe(opts.get("wait_after_last_change_seconds")) or wait_after
+
+        resource["trigger"] = {
+            "table_update": {
+                "table_names": table_names,
+                "condition": condition,
+                "min_time_between_triggers_seconds": min_time,
+                "wait_after_last_change_seconds": wait_after,
+            },
+            "pause_status": "UNPAUSED",
+        }
+        resource.pop("schedule", None)
+        return
     raise ValueError(f"Unsupported trigger_type='{trigger_type}'")
 
 def _apply_notifications(
@@ -879,13 +923,12 @@ def load_resources(bundle: Bundle) -> Resources:
 
         if str(r.requires_transformation).strip().lower() == "true" and str(r.requires_ingestion).strip().lower() == "true":
             job_key = r.pipeline_group.replace("-", "_").replace(" ", "_").lower()
-        elif  ingestion_pipeline_key != "":
+        elif ingestion_pipeline_key != "":
             job_key = ingestion_pipeline_key.replace("ig_", "") + str("_ingestion_job")
         else:
             job_key = transformation_pipeline_key.replace("tr_", "") + str("_transformation_job")
 
         # 2) Create the job that triggers that pipeline
-        job_key = job_key
         resources.add_job(
             job_key,
             _job_resource_from_row(r, bundle, pipeline_keys={
