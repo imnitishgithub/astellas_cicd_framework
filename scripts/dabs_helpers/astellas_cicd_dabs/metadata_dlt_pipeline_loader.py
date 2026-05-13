@@ -53,6 +53,7 @@ def _pipeline_cluster(
             mode=ENHANCED,
         ),
         policy_id=policy if policy else None,
+        spark_conf={"spark.databricks.acl.needAdminPermissionToViewLogs":"false"}
     )
 
 
@@ -332,7 +333,51 @@ def _apply_schedule(
         }
         resource.pop("schedule", None)
         return
+    
+    if t_type in {"table_update", "table-update", "tableupdate"}:
+        # Accepts either:
+        #   - A plain list of table names: ["catalog.schema.table1", "catalog.schema.table2"]
+        #   - A dict with optional overrides: {"table_names": [...], "condition": "...", ...}
+        opts = file_arrival_trigger_options or {}
 
+        # If input is already a list, treat it as table_names directly
+        if isinstance(opts, list):
+            table_names = [str(t).strip() for t in opts if str(t).strip()]
+        elif isinstance(opts, dict):
+            table_names = opts.get("table_names", [])
+            if isinstance(table_names, str):
+                table_names = [t.strip() for t in table_names.split(",") if t.strip()]
+        else:
+            table_names = []
+
+        if not table_names:
+            raise ValueError(
+                "trigger_type is table_update but no table names provided. "
+                "Set file_arrival_trigger_options to a JSON list of table names."
+            )
+
+        # Defaults: ANY_UPDATED, 120s min between triggers, 60s wait after last change
+        condition = "ANY_UPDATED"
+        min_time = 120
+        wait_after = 60
+
+        # Allow overrides if dict was provided
+        if isinstance(opts, dict):
+            condition = str(opts.get("condition", condition)).strip().upper()
+            min_time = _int_maybe(opts.get("min_time_between_triggers_seconds")) or min_time
+            wait_after = _int_maybe(opts.get("wait_after_last_change_seconds")) or wait_after
+
+        resource["trigger"] = {
+            "table_update": {
+                "table_names": table_names,
+                "condition": condition,
+                "min_time_between_triggers_seconds": min_time,
+                "wait_after_last_change_seconds": wait_after,
+            },
+            "pause_status": "UNPAUSED",
+        }
+        resource.pop("schedule", None)
+        return
     raise ValueError(f"Unsupported trigger_type='{trigger_type}'")
 
 def _apply_notifications(
@@ -725,6 +770,7 @@ def _ingestion_pipeline_resource_from_row(
         f".ingestion_framework.pipeline_operations_to_ingest{development_prefix}"
     )
 
+
     conf = {
         "ingestion.pipeline_group": row.pipeline_group,
         "ingestion.metadata_table": metadata_table
@@ -770,15 +816,15 @@ def _transformation_pipeline_resource_from_row(
     wheel_path = _build_transformation_framework_wheel_path(bundle.variables.get("transformation_framework_wheel_version"), bundle.target)
     catalog = bundle.variables.get("catalog")
     schema = bundle.variables.get("schema")
+    transformation_output_path = bundle.variables.get("output_generated_sql", "")
     env = bundle.target
     dev_mode = False
     cluster_policy_id = (
         (bundle.variables.get("cluster_policy_id") or "").strip() or None
     )
 
-    # Build metadata table from target (same pattern as ingestion repo)
-    development_prefix = _assign_development_prefix(bundle=bundle)    
-    
+    development_prefix = _assign_development_prefix(bundle=bundle)        
+
     metadata_table = (
         f"framework_operations_{bundle.target}"
         f".ingestion_framework.pipeline_operations_to_ingest{development_prefix}"
@@ -791,6 +837,7 @@ def _transformation_pipeline_resource_from_row(
         "transformation.env": env,
         "transformation.catalog": catalog,
         "transformation.schema": schema,
+        "transformation.output_sql_path": transformation_output_path,
     }
 
     # Merge extra config from TSV
@@ -819,7 +866,10 @@ def _manage_tags_(conf: dict, operation: str = None, bundle: dict = {}) -> dict:
 
     base_tags = {
         "ingestion_framework_version": bundle.variables.get("ingestion_framework_wheel_version"),
-        "transformation_framework_version": bundle.variables.get("transformation_framework_wheel_version")
+        "transformation_framework_version": bundle.variables.get("transformation_framework_wheel_version"),
+        "domain": bundle.variables.get("domain_tag", "missing_domain_tag"),
+        "subdomain": bundle.variables.get("subdomain_tag", "missing_subdomain_tag"),
+        "region": bundle.variables.get("region_tag", "missing_region_tag"),
         }
 
     if operation:
@@ -874,13 +924,12 @@ def load_resources(bundle: Bundle) -> Resources:
 
         if str(r.requires_transformation).strip().lower() == "true" and str(r.requires_ingestion).strip().lower() == "true":
             job_key = r.pipeline_group.replace("-", "_").replace(" ", "_").lower()
-        elif  ingestion_pipeline_key != "":
+        elif ingestion_pipeline_key != "":
             job_key = ingestion_pipeline_key.replace("ig_", "") + str("_ingestion_job")
         else:
             job_key = transformation_pipeline_key.replace("tr_", "") + str("_transformation_job")
 
         # 2) Create the job that triggers that pipeline
-        job_key = job_key
         resources.add_job(
             job_key,
             _job_resource_from_row(r, bundle, pipeline_keys={
