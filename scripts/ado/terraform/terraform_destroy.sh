@@ -5,9 +5,9 @@ WORKDIR=$1
 
 echo "Running Terragrunt Destroy"
 
-cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/$WORKDIR
-
 export PATH=$PIPELINE_WORKSPACE/terraform-bin:$PATH
+
+cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR}
 
 source $BUILD_SOURCESDIRECTORY/astellas_cicd_framework/scripts/ado/terraform/auth.sh
 
