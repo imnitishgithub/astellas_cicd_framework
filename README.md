@@ -4,7 +4,7 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 
 ## Release and versioning
 
-- **Current stable release:** `v0.6.0`
+- **Current stable release:** `v0.8.0`
 - Framework changes should be consumed by pinning a release tag (example below).
 - Production deployments (DAB) are tag-driven by `release/*` refs (calver, e.g. `release/20260301.1`).
 
@@ -29,12 +29,23 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 |   |   |-- resolve_prd_approvers.sh    # Read APPROVERS section in consumer repo
 |   |   |-- run_bundle_command.sh       # Wrapper for validate/summary/deploy/run
 |   |   |-- setup_python.sh             # Setup Python (toolcache + optional venv)
+|   |   |-- validate_approvers.sh       # Check the APPROVERS files and its conditions
 |   |   |-- upload_wheel.sh             # Upload wheel artifact to Databricks volume
 |   |   |-- validate_bundle_permissions.py # Validate CAN_MANAGE permission
-|   |   `-- validate_release_tag.sh    # Validate calver release tag format + ordering
-|   `-- dabs_helpers/                    # astellas_cicd_dabs Python package
+|   |   |-- validate_framework_pin.sh   # Check the Framework pins branch / release tag
+|   |   `-- validate_release_tag.sh     # Validate calver release tag format + ordering
+|   `-- dabs_helpers/                   # astellas_cicd_dabs Python package
 |       |-- pyproject.toml
-|       `-- astellas_cicd_dabs/          # Shared DAB loader modules consumed by bundle repos
+|       `-- astellas_cicd_dabs/         # Shared DAB loader modules consumed by bundle repos
+|--templates
+|   |-- pipelines
+|   |   |-- databricks-dab.yml
+|   |   `-- python-wheel.yml
+|   |-- steps
+|   |   |-- databricks-bundle-deploy.yml
+|   |   |-- install-dabs-helper.yml
+|   |   |-- pr-validate-step.yml
+|   |   `-- python-wheel-deploy.yml
 |-- tests/
 |   |-- run_all.sh                     # Test runner
 |   |-- helpers.sh                     # Shared test utilities
@@ -54,7 +65,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.6.0
+      ref: refs/tags/v0.8.0
 ```
 
 Then extend the required template under `extends`.
@@ -69,7 +80,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.7.0
+      ref: refs/tags/v0.8.0
 
 extends:
   template: templates/pipelines/databricks-dab.yml@cicdFramework
@@ -88,7 +99,7 @@ resources:
     - repository: cicdFramework
       type: git
       name: ENABLEMENTX Data Foundations and Platforms/astellas_cicd_framework
-      ref: refs/tags/v0.7.0
+      ref: refs/tags/v0.8.0
 
 extends:
   template: templates/pipelines/python-wheel.yml@cicdFramework
@@ -152,6 +163,19 @@ extends:
    - Validates calver format (`YYYYMMDD.N`) and ordering (must be newer than latest tag)
    - Resolves approvers from consumer `APPROVERS` file
    - Requires manual approval before deploying
+
+**Framework pin checks**
+
+PRs fail validation if:
+- Framework pins to a branch instead of a release tag
+
+**APPROVERS checks**
+
+PRs fail validation if:
+- APPROVERS file is missing
+- APPROVERS is missing a required section header
+- APPROVERS has an invalid or unknown user
+- REQUIRED or PRODUCTION section is empty
 
 **Permission guard (val/prd)**
  

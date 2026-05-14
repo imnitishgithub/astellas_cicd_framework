@@ -3,6 +3,29 @@
 All notable changes to the CI/CD framework are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v0.8.0] - 2026-05-14
+
+### Added
+
+- `scripts/ado/validate_approvers.sh`: PR fails on a broken `APPROVERS` file (missing file, missing header, empty REQUIRED/PRODUCTION section, or unknown ADO identity).
+- `scripts/ado/validate_framework_pin.sh`: PR fails if `cicdFramework` is pinned to a branch instead of a release tag.
+- `table_update` trigger type: fires the job when listed Unity Catalog tables change.
+- `domain`, `subdomain`, `region` tags on pipelines and jobs, sourced from `domain_tag`, `subdomain_tag`, `region_tag` bundle variables.
+- `transformation.output_sql_path` on transformation pipelines, sourced from the `output_generated_sql` bundle variable.
+- `astellas_deployment_mode` bundle variable: any value other than `production_mode` suffixes the metadata table with `_<target>`, so dev branches don't write to prod state.
+- Region-aware cluster sizing: `region: us` picks AMD nodes (`Standard_D*ads_v5`); other regions stay on Intel.
+
+### Changed
+
+- `templates/steps/pr-validate-step.yml`: runs the framework pin and `APPROVERS` checks before bundle validate.
+- Pipeline clusters allow non-admin users to view logs.
+- Pipeline cluster presets resized: `small` 2 -> 3 workers, `large` 10 -> 8.
+- Job clusters use the row's `cluster_key` instead of always `medium`.
+
+### Renamed
+
+- `templates/steps/bundle-validate-step.yml` -> `templates/steps/pr-validate-step.yml`.
+
 ## [v0.7.0] - 2026-04-27
 
 ### Added
@@ -117,6 +140,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Production deployment gating with `APPROVERS` file and `ManualValidation`
 - Helper scripts: `seed_python_toolcache.sh`, `install_databricks_cli.sh`, `run_bundle_command.sh`, `get_databricks_oidc_token.sh`
 
+[v0.8.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.6.0&targetVersion=GTv0.8.0
 [v0.7.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.6.0&targetVersion=GTv0.7.0
 [v0.6.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.5.0&targetVersion=GTv0.6.0
 [v0.5.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.4.0&targetVersion=GTv0.5.0

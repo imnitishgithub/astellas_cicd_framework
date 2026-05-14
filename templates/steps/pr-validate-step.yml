@@ -34,6 +34,26 @@ steps:
 
 - bash: |
     set -euo pipefail
+    sed -i 's/\r$//' "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"\
+      "$(Pipeline.Workspace)/s/self/azure-pipelines.yml"
+  displayName: "Checking release tag for framework"
+
+- bash: |
+    set -euo pipefail
+    sed -i 's/\r$//' "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_approvers.sh"
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_approvers.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_approvers.sh" \
+      "$(Agent.ToolsDirectory)" \
+      "$(Pipeline.Workspace)/s/self/APPROVERS"
+  
+  displayName: Checking Approvers files and Approvers validation
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+- bash: |
+    set -euo pipefail
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh" \
       "$(Agent.ToolsDirectory)" \
