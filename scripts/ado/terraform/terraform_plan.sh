@@ -7,11 +7,12 @@ echo "Running Terragrunt Plan"
 
 export PATH=$PIPELINE_WORKSPACE/terraform-bin:$PATH
 
-source $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/auth.sh
+cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR}
 
-cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/$WORKDIR
+source $BUILD_SOURCESDIRECTORY/astellas_cicd_framework/scripts/ado/terraform/auth.sh
 
 # Create artifact directory
+
 mkdir -p $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan
 
 # Init
