@@ -9,7 +9,7 @@ parameters:
 
 - name: workingDir
   type: string
-  default: "live/dev/jp/digitiva-sbx"
+  default: "live/dev/jp/foundation"
 
 - name: destroy
   type: boolean
