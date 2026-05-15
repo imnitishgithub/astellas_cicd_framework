@@ -21,7 +21,7 @@ parameters:
 
 - name: terragruntVersion
   type: string
-  default: '0.57.0'
+  default: '1.0.4'
 
 jobs:
 
