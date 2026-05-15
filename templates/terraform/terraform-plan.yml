@@ -9,13 +9,8 @@ steps:
   - bash: |
       chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_plan.sh
 
-      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_plan.sh ${{ parameters.workingDir }} ${{ parameters.destroy }}
+      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_plan.sh \
+        ${{ parameters.workingDir }} \
+        ${{ parameters.destroy }}
 
     displayName: Terragrunt Plan
-
-    env:
-      ARM_CLIENT_ID: $(ARM_CLIENT_ID)
-      ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
-      ARM_TENANT_ID: $(ARM_TENANT_ID)
-      ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
-      TG_NON_INTERACTIVE: true
