@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-TG_VERSION=$1
+TG_VERSION=${1:-1.0.4}
 
 echo "Installing Terragrunt v$TG_VERSION..."
 
