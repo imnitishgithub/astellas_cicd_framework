@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-WORKDIR=$1
+WORKING_DIR=$1
 
 echo "Running Terragrunt Destroy"
 
