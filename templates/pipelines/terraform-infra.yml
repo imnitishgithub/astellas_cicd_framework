@@ -1,27 +1,27 @@
 parameters:
 - name: environment
-  type: string
-  default: dev
+  type: string
+  default: dev
 
 - name: region
-  type: string
-  default: jp
+  type: string
+  default: jp
 
 - name: workingDir
-  type: string
-  default: "live/dev/jp/foundation"
+  type: string
+  default: "live/dev/jp/foundation"
 
 - name: destroy
-  type: boolean
-  default: false
+  type: boolean
+  default: false
 
 - name: terraformVersion
-  type: string
-  default: '1.8.0'
+  type: string
+  default: '1.8.0'
 
 - name: terragruntVersion
-  type: string
-  default: '1.0.4'
+  type: string
+  default: '1.0.4'
 
 jobs:
 
@@ -30,31 +30,31 @@ jobs:
 # ==========================================
 
 - job: Validate
-  pool: $(POOL_NAME)
+  pool: $(POOL_NAME)
 
-  variables:
-    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
-    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
-    ARM_TENANT_ID: $(ARM_TENANT_ID)
-    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
-    TG_NON_INTERACTIVE: true
+  variables:
+    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+    ARM_TENANT_ID: $(ARM_TENANT_ID)
+    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+    TG_NON_INTERACTIVE: true
 
-  steps:
-    - checkout: self
-    - checkout: cicdFramework
+  steps:
+    - checkout: self
+    - checkout: cicdFramework
 
-    - template: ../terraform/install-tools.yml
-      parameters:
-        terraformVersion: ${{ parameters.terraformVersion }}
-        terragruntVersion: ${{ parameters.terragruntVersion }}
+    - template: ../terraform/install-tools.yml
+      parameters:
+        terraformVersion: ${{ parameters.terraformVersion }}
+        terragruntVersion: ${{ parameters.terragruntVersion }}
 
-    - template: ../terraform/terraform-init.yml
-      parameters:
-        workingDir: ${{ parameters.workingDir }}
+    - template: ../terraform/terraform-init.yml
+      parameters:
+        workingDir: ${{ parameters.workingDir }}
 
-    - bash: |
-        cd $(Pipeline.Workspace)/s/$(Build.Repository.Name)/${{ parameters.workingDir }}
-        terragrunt run --all validate
+    - bash: |
+        cd $(Pipeline.Workspace)/s/$(Build.Repository.Name)/${{ parameters.workingDir }}
+        terragrunt run --all validate
       displayName: Validate
 
 
@@ -63,34 +63,34 @@ jobs:
 # ==========================================
 
 - job: Plan
-  dependsOn: Validate
-  condition: succeeded()
-  pool: $(POOL_NAME)
+  dependsOn: Validate
+  condition: succeeded()
+  pool: $(POOL_NAME)
 
-  variables:
-    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
-    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
-    ARM_TENANT_ID: $(ARM_TENANT_ID)
-    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
-    TG_NON_INTERACTIVE: true
+  variables:
+    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+    ARM_TENANT_ID: $(ARM_TENANT_ID)
+    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+    TG_NON_INTERACTIVE: true
 
-  steps:
-    - checkout: self
-    - checkout: cicdFramework
+  steps:
+    - checkout: self
+    - checkout: cicdFramework
 
-    - template: ../terraform/install-tools.yml
-      parameters:
-        terraformVersion: ${{ parameters.terraformVersion }}
-        terragruntVersion: ${{ parameters.terragruntVersion }}
+    - template: ../terraform/install-tools.yml
+      parameters:
+        terraformVersion: ${{ parameters.terraformVersion }}
+        terragruntVersion: ${{ parameters.terragruntVersion }}
 
-    - template: ../terraform/terraform-plan.yml
-      parameters:
-        workingDir: ${{ parameters.workingDir }}
-        destroy: ${{ parameters.destroy }}
+    - template: ../terraform/terraform-plan.yml
+      parameters:
+        workingDir: ${{ parameters.workingDir }}
+        destroy: ${{ parameters.destroy }}
 
-    - publish: $(Build.ArtifactStagingDirectory)/tfplan
-      artifact: tfplan
-      displayName: Publish Plan Artifact
+    - publish: $(Build.ArtifactStagingDirectory)/tfplan
+      artifact: tfplan
+      displayName: Publish Plan Artifact
 
 
 # ==========================================
@@ -98,16 +98,16 @@ jobs:
 # ==========================================
 
 - job: Approval
-  dependsOn: Plan
-  condition: succeeded()
-  pool: server
+  dependsOn: Plan
+  condition: succeeded()
+  pool: server
 
-  steps:
-    - task: ManualValidation@0
-      timeoutInMinutes: 1440
-      inputs:
-        instructions: "Approve Terraform Apply/Destroy"
-        onTimeout: reject
+  steps:
+    - task: ManualValidation@0
+      timeoutInMinutes: 1440
+      inputs:
+        instructions: "Approve Terraform Apply/Destroy"
+        onTimeout: reject
 
 
 # ==========================================
@@ -115,33 +115,33 @@ jobs:
 # ==========================================
 
 - job: Apply
-  dependsOn: Approval
-  condition: and(succeeded(), eq('${{ parameters.destroy }}', false))
-  pool: $(POOL_NAME)
+  dependsOn: Approval
+  condition: and(succeeded(), eq('${{ parameters.destroy }}', false))
+  pool: $(POOL_NAME)
 
-  variables:
-    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
-    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
-    ARM_TENANT_ID: $(ARM_TENANT_ID)
-    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
-    TG_NON_INTERACTIVE: true
+  variables:
+    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+    ARM_TENANT_ID: $(ARM_TENANT_ID)
+    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+    TG_NON_INTERACTIVE: true
 
-  steps:
-    - checkout: self
-    - checkout: cicdFramework
+  steps:
+    - checkout: self
+    - checkout: cicdFramework
 
-    - download: current
-      artifact: tfplan
-      displayName: Download Plan Artifact
+    - download: current
+      artifact: tfplan
+      displayName: Download Plan Artifact
 
-    - template: ../terraform/install-tools.yml
-      parameters:
-        terraformVersion: ${{ parameters.terraformVersion }}
-        terragruntVersion: ${{ parameters.terragruntVersion }}
+    - template: ../terraform/install-tools.yml
+      parameters:
+        terraformVersion: ${{ parameters.terraformVersion }}
+        terragruntVersion: ${{ parameters.terragruntVersion }}
 
-    - template: ../terraform/terraform-apply.yml
-      parameters:
-        workingDir: ${{ parameters.workingDir }}
+    - template: ../terraform/terraform-apply.yml
+      parameters:
+        workingDir: ${{ parameters.workingDir }}
 
 
 # ==========================================
@@ -149,30 +149,30 @@ jobs:
 # ==========================================
 
 - job: Destroy
-  dependsOn: Approval
-  condition: and(succeeded(), eq('${{ parameters.destroy }}', true))
-  pool: $(POOL_NAME)
+  dependsOn: Approval
+  condition: and(succeeded(), eq('${{ parameters.destroy }}', true))
+  pool: $(POOL_NAME)
 
-  variables:
-    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
-    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
-    ARM_TENANT_ID: $(ARM_TENANT_ID)
-    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
-    TG_NON_INTERACTIVE: true
+  variables:
+    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+    ARM_TENANT_ID: $(ARM_TENANT_ID)
+    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+    TG_NON_INTERACTIVE: true
 
-  steps:
-    - checkout: self
-    - checkout: cicdFramework
+  steps:
+    - checkout: self
+    - checkout: cicdFramework
 
-    - download: current
-      artifact: tfplan
-      displayName: Download Destroy Plan Artifact
+    - download: current
+      artifact: tfplan
+      displayName: Download Destroy Plan Artifact
 
-    - template: ../terraform/install-tools.yml
-      parameters:
-        terraformVersion: ${{ parameters.terraformVersion }}
-        terragruntVersion: ${{ parameters.terragruntVersion }}
+    - template: ../terraform/install-tools.yml
+      parameters:
+        terraformVersion: ${{ parameters.terraformVersion }}
+        terragruntVersion: ${{ parameters.terragruntVersion }}
 
-    - template: ../terraform/terraform-destroy.yml
-      parameters:
-        workingDir: ${{ parameters.workingDir }}
+    - template: ../terraform/terraform-destroy.yml
+      parameters:
+        workingDir: ${{ parameters.workingDir }}
