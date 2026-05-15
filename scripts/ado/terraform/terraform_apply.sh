@@ -11,9 +11,9 @@ cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR}
 
 source $BUILD_SOURCESDIRECTORY/astellas_cicd_framework/scripts/ado/terraform/auth.sh
 
-terragrunt run-all init -upgrade
+terragrunt run --all init -upgrade
 
-terragrunt run-all apply -auto-approve \
-  $PIPELINE_WORKSPACE/tfplan/tfplan
+terragrunt run --all apply \
+  --out-dir $PIPELINE_WORKSPACE/tfplan
 
 echo "Terraform Apply completed successfully"
