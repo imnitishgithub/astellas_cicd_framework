@@ -1,6 +1,6 @@
 parameters:
   terraformVersion: '1.8.5'
-  terragruntVersion: '0.57.0'
+  terragruntVersion: '1.0.4'
 
 steps:
   - bash: |
