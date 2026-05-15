@@ -9,9 +9,7 @@ steps:
   - bash: |
       chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_plan.sh
 
-      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_plan.sh \
-      ${{ parameters.workingDir }} \
-      ${{ parameters.destroy }}
+      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_plan.sh ${{ parameters.workingDir }} ${{ parameters.destroy }}
 
     displayName: Terragrunt Plan
 
