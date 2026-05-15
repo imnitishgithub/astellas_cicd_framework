@@ -57,6 +57,7 @@ jobs:
     - template: ../terraform/terraform-plan.yml
       parameters:
         workingDir: ${{ parameters.workingDir }}
+        destroy: ${{ parameters.destroy }}
 
     - publish: $(Build.ArtifactStagingDirectory)/tfplan
       artifact: tfplan
