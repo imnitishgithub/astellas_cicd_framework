@@ -14,7 +14,7 @@ source $BUILD_SOURCESDIRECTORY/astellas_cicd_framework/scripts/ado/terraform/aut
 
 mkdir -p $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan
 
-terragrunt run --all init -upgrade
+terragrunt run --all init -- -upgrade
 
 if [ "$DESTROY" = "true" ]; then
     echo "Running Destroy Plan"
