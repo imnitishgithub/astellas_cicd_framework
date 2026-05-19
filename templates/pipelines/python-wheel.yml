@@ -67,12 +67,9 @@ stages:
 
         - bash: |
             set -euo pipefail
-            python3 -m pip install --quiet pipx
-            pipx ensurepath
-            pipx install databricks
-            echo "##vso[task.prependpath]$HOME/.local/bin"
-            which databricks || echo "databricks still not found"
-          displayName: Install Databricks CLI (via pipx)
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+          displayName: Install Databricks CLI
 
         - bash: |
             set -euo pipefail
