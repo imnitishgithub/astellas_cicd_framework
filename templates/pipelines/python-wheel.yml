@@ -67,12 +67,12 @@ stages:
 
         - bash: |
             set -euo pipefail
-            python3 -m pip install --quiet databricks
+            python3 -m pip install --quiet pipx
+            pipx ensurepath
+            pipx install databricks
             echo "##vso[task.prependpath]$HOME/.local/bin"
-            echo "PATH after prepend:"
-            echo $PATH
             which databricks || echo "databricks still not found"
-          displayName: Install Databricks CLI (v1)
+          displayName: Install Databricks CLI (via pipx)
 
         - bash: |
             set -euo pipefail
