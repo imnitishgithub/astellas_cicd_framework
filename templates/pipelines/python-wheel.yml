@@ -45,6 +45,10 @@ stages:
         - checkout: self
           clean: true
 
+        - checkout: cicdFramework
+          clean: true
+          path: s/framework
+
         - task: UsePythonVersion@0
           inputs:
             versionSpec: '3.11'
@@ -76,12 +80,14 @@ stages:
             set -euo pipefail
             echo "Running bundle validate to produce JSON"
             databricks bundle validate --json > bundle-validate.json
+
             echo "Running wheel version validation"
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
+
             "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh" \
               bundle-validate.json \
               "${{ parameters.environment }}"
-          displayName: Validate pinned wheel 
+          displayName: Validate pinned wheel versions
 
         - ${{ if eq(parameters.runTests, true) }}:
           - bash: |
