@@ -78,7 +78,7 @@ stages:
 
         - bash: |
             set -euo pipefail
-            export SYSTEM_ACCESSTOKEN="${SYSTEM_ACCESSTOKEN}"
+            export SYSTEM_ACCESSTOKEN="$(System.AccessToken)"
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh"
             export DATABRICKS_TOKEN="$("$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh")"
             echo "Databricks token acquired"
