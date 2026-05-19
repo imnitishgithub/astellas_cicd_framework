@@ -44,6 +44,7 @@ stages:
       steps:
         - checkout: self
           clean: true
+          path: s/self
 
         - checkout: cicdFramework
           clean: true
