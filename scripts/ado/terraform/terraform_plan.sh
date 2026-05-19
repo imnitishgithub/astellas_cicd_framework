@@ -20,12 +20,12 @@ if [ "$DESTROY" = "true" ]; then
     echo "Running Destroy Plan"
 
     terragrunt run --all plan -destroy \
-      --out-dir $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan
+      --in-dir $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan
 else
     echo "Running Normal Plan"
 
     terragrunt run --all plan \
-      --out-dir $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan
+      --in-dir $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan
 fi
 
 echo "Terraform Plan completed successfully"
