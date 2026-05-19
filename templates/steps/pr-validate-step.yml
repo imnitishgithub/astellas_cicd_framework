@@ -23,6 +23,10 @@ parameters:
   type: string
   default: '3.12'
 
+- name: environment
+  type: string
+  default: dev
+  
 steps:
 - checkout: self
   clean: true
