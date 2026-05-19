@@ -56,6 +56,11 @@ stages:
           displayName: Build wheel
 
         - bash: |
+            echo "Listing framework repo contents:"
+            ls -R "$(Pipeline.Workspace)/s/framework"
+          displayName: Debug framework repo structure
+          
+        - bash: |
             set -euo pipefail
             pip install --quiet databricks-cli
           displayName: Install Databricks CLI
