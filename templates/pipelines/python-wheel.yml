@@ -69,8 +69,10 @@ stages:
             set -euo pipefail
             python3 -m pip install --quiet databricks
             echo "##vso[task.prependpath]$HOME/.local/bin"
-            which databricks || echo "Databricks CLI still not found in PATH"
-          displayName: Install Databricks CLI (v1)  
+            echo "PATH after prepend:"
+            echo $PATH
+            which databricks || echo "databricks still not found"
+          displayName: Install Databricks CLI (v1)
 
         - bash: |
             set -euo pipefail
