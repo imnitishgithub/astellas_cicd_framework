@@ -73,6 +73,30 @@ steps:
 
 - bash: |
     set -euo pipefail
+    export SYSTEM_ACCESSTOKEN="$(System.AccessToken)"
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh"
+    export DATABRICKS_TOKEN="$("$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh")"
+    echo "Databricks token acquired"
+    export DATABRICKS_HOST="${DATABRICKS_HOST}"
+    echo "Host: $DATABRICKS_HOST"
+  displayName: Authenticate Databricks CLI
+
+- bash: |
+    set -euo pipefail
+    echo "Running bundle validate to produce JSON"
+    cd "$(Pipeline.Workspace)/s/self"
+    databricks bundle validate --output json > bundle-validate.json
+
+    echo "Running wheel version validation"
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
+
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh" \
+      bundle-validate.json \
+      "${{ parameters.environment }}"
+  displayName: Validate pinned wheel versions
+
+- bash: |
+    set -euo pipefail
     BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{parameters.target}}" "${BUNDLE_DIR}"
