@@ -23,6 +23,14 @@ parameters:
   type: boolean
   default: true
 
+- name: databricksClientId
+  type: string
+  default: ''
+
+- name: bundleRunJobNames
+  type: object
+  default: []
+  
 stages:
 # ── PR Validation ──────────────────────────────────────────────
 - stage: Validate
