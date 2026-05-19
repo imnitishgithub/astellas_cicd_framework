@@ -57,6 +57,18 @@ stages:
 
         - bash: |
             set -euo pipefail
+            pip install --quiet databricks-cli
+          displayName: Install Databricks CLI
+
+        - bash: |
+            set -euo pipefail
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh"
+            export DATABRICKS_OIDC_TOKEN="$("$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh")"
+            echo "Databricks OIDC token acquired"
+          displayName: Authenticate Databricks CLI
+
+        - bash: |
+            set -euo pipefail
             echo "Running bundle validate to produce JSON"
             databricks bundle validate --json > bundle-validate.json
             echo "Running wheel version validation"
