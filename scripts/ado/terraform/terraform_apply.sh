@@ -5,7 +5,7 @@ WORKING_DIR=$1
 
 echo "Running Terragrunt Apply"
 
-export PATH=$PIPELINE_WORKSPACE/terraform-bin:$PATH
+#export PATH=$PIPELINE_WORKSPACE/terraform-bin:$PATH
 
 cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR}
 
