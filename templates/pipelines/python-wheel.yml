@@ -45,9 +45,6 @@ stages:
         - checkout: self
           clean: true
 
-        - checkout: cicdFramework
-          path: s/framework
-
         - task: UsePythonVersion@0
           inputs:
             versionSpec: '3.11'
