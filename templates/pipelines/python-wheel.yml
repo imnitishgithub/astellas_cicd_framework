@@ -79,6 +79,11 @@ stages:
           displayName: Authenticate Databricks CLI
 
         - bash: |
+            echo "Searching for databricks.yml..."
+            find "$(Pipeline.Workspace)/s/self" -name databricks.yml
+          displayName: Locate bundle root
+
+        - bash: |
             set -euo pipefail
             echo "Running bundle validate to produce JSON"
             databricks bundle validate --output json > bundle-validate.json
