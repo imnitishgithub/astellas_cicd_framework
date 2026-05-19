@@ -30,7 +30,7 @@ parameters:
 - name: bundleRunJobNames
   type: object
   default: []
-  
+
 stages:
 # ── PR Validation ──────────────────────────────────────────────
 - stage: Validate
@@ -54,6 +54,17 @@ stages:
             pip install --quiet --disable-pip-version-check uv
             uv build --wheel
           displayName: Build wheel
+
+        - bash: |
+            set -euo pipefail
+            echo "Running bundle validate to produce JSON"
+            databricks bundle validate --json > bundle-validate.json
+            echo "Running wheel version validation"
+            chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
+            "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh" \
+              bundle-validate.json \
+              "${{ parameters.environment }}"
+          displayName: Validate pinned wheel 
 
         - ${{ if eq(parameters.runTests, true) }}:
           - bash: |
