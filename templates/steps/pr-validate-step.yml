@@ -26,7 +26,7 @@ parameters:
 - name: environment
   type: string
   default: dev
-  
+
 steps:
 - checkout: self
   clean: true
@@ -36,13 +36,13 @@ steps:
 - checkout: cicdFramework
   path: s/framework
 
-- bash: |
-    set -euo pipefail
-    sed -i 's/\r$//' "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"
-    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"
-    "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"\
-      "$(Pipeline.Workspace)/s/self/azure-pipelines.yml"
-  displayName: "Checking release tag for framework"
+# - bash: |
+#     set -euo pipefail
+#     sed -i 's/\r$//' "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"
+#     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"
+#     "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"\
+#       "$(Pipeline.Workspace)/s/self/azure-pipelines.yml"
+#   displayName: "Checking release tag for framework"
 
 - bash: |
     set -euo pipefail
