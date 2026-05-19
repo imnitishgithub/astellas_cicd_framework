@@ -41,6 +41,9 @@ stages:
       displayName: Build wheel and run tests
       pool:
         vmImage: ubuntu-22.04
+      variables:
+        SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+        DATABRICKS_HOST: $(DATABRICKS_HOST)
       steps:
         - checkout: self
           clean: true
@@ -73,6 +76,7 @@ stages:
 
         - bash: |
             set -euo pipefail
+            export SYSTEM_ACCESSTOKEN="${SYSTEM_ACCESSTOKEN}"
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh"
             export DATABRICKS_OIDC_TOKEN="$("$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh")"
             echo "Databricks OIDC token acquired"
