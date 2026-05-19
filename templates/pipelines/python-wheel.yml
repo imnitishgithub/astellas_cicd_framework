@@ -86,6 +86,7 @@ stages:
         - bash: |
             set -euo pipefail
             echo "Running bundle validate to produce JSON"
+            cd "$(Pipeline.Workspace)/s/self"
             databricks bundle validate --output json > bundle-validate.json
 
             echo "Running wheel version validation"
