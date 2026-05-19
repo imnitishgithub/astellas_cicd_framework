@@ -47,10 +47,12 @@ stages:
       steps:
         - checkout: self
           clean: true
+          persistCredentials: true
           path: s/self
 
         - checkout: cicdFramework
           clean: true
+          persistCredentials: true
           path: s/framework
 
         - task: UsePythonVersion@0
