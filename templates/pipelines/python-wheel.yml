@@ -67,8 +67,8 @@ stages:
 
         - bash: |
             set -euo pipefail
-            pip install --quiet databricks-cli
-          displayName: Install Databricks CLI
+            pip install --quiet databricks
+          displayName: Install Databricks CLI (V1)
 
         - bash: |
             set -euo pipefail
