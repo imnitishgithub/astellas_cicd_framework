@@ -81,7 +81,7 @@ stages:
         - bash: |
             set -euo pipefail
             echo "Running bundle validate to produce JSON"
-            databricks bundle validate --json > bundle-validate.json
+            databricks bundle validate --output json > bundle-validate.json
 
             echo "Running wheel version validation"
             chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
