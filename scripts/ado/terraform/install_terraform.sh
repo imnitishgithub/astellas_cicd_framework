@@ -18,8 +18,8 @@ else
 
   unzip terraform_${TF_VERSION}_linux_amd64.zip
 
-  chmod +x terraform
-  mv terraform $INSTALL_DIR/
+  sudo mv terraform /usr/local/bin/
+  sudo chmod +x /usr/local/bin/terraform
 fi
 
 echo "Terraform version:"
