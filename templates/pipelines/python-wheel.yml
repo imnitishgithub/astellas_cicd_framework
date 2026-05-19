@@ -57,7 +57,7 @@ stages:
         - bash: |
             set -euo pipefail
             pip install --quiet --disable-pip-version-check uv
-            uv build --wheel
+            uv build --wheel "$(Pipeline.Workspace)/s/self"
           displayName: Build wheel
 
         - bash: |
