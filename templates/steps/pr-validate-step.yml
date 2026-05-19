@@ -88,8 +88,9 @@ steps:
 - bash: |
     set -euo pipefail
     echo "Running bundle validate to produce JSON"
-    cd "$(Pipeline.Workspace)/s/self"
-    databricks bundle validate --output json > bundle-validate.json
+    BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{parameters.target}}" "${BUNDLE_DIR}"
 
     echo "Running wheel version validation"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
@@ -98,6 +99,12 @@ steps:
       bundle-validate.json \
       "${{ parameters.environment }}"
   displayName: Validate pinned wheel versions
+  env:
+    DATABRICKS_AUTH_TYPE: env-oidc
+    DATABRICKS_HOST: $(DATABRICKS_HOST)
+    DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
 
 - bash: |
     set -euo pipefail
