@@ -23,6 +23,6 @@ cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR}
 
 source $BUILD_SOURCESDIRECTORY/astellas_cicd_framework/scripts/ado/terraform/auth.sh
 
-terragrunt run-all init --terragrunt-source-update -- -upgrade -input=false
+terragrunt run-all init  -- -upgrade -input=false
 
 echo "Terragrunt Init completed"
