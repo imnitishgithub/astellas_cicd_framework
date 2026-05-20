@@ -3,8 +3,6 @@ parameters:
   destroy: false
 
 steps:
-  - checkout: self
-  - checkout: cicdFramework
 
   - bash: |
       chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_plan.sh
