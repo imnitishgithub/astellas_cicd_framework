@@ -1,26 +1,25 @@
 #!/bin/bash
 set -e
 
+# Ensure terraform/terragrunt binaries are on PATH
+export PATH=/usr/local/bin:$PATH
+
 WORKING_DIR=$1
 
 echo "Running Terragrunt Init"
 
-export PATH=/usr/local/bin:$PATH
-
-hash -r
-
+echo "=== DEBUG ENV ==="
 echo "PATH=$PATH"
 
-which terraform
+echo "=== VERIFY TERRAFORM ==="
+
+which terraform || true
+ls -l /usr/local/bin/terraform || true
 terraform version
 
-which terragrunt
-terragrunt --version
+cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR}
 
-cd "$BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR}"
-
-source \
-"$BUILD_SOURCESDIRECTORY/astellas_cicd_framework/scripts/ado/terraform/auth.sh"
+source $BUILD_SOURCESDIRECTORY/astellas_cicd_framework/scripts/ado/terraform/auth.sh
 
 terragrunt run --all init -- -upgrade
 
