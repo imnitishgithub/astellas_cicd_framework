@@ -1,34 +1,47 @@
 parameters:
   workingDir: ''
-  terraformVersion: '1.8.5'
-  terragruntVersion: '1.0.4'
 
 steps:
 
 - bash: |
 
+    set -e
+
+    export PATH=/usr/local/bin:$PATH
+
+    hash -r
+
+    echo "=== DEBUG PATH ==="
     echo "PATH=$PATH"
 
-    which terraform || true
+    echo "=== VERIFY TERRAFORM ==="
+    which terraform
+    terraform version
 
-    ls -l /usr/local/bin/terraform || true
+    echo "=== VERIFY TERRAGRUNT ==="
+    which terragrunt
+    terragrunt --version
 
-    terraform version || true
+    echo "=== SOURCE DIRECTORY ==="
+    echo "$BUILD_SOURCESDIRECTORY"
 
-    which terragrunt || true
+    echo "=== REPOSITORY ==="
+    echo "$BUILD_REPOSITORY_NAME"
 
-    terragrunt --version || true
+    cd "$(Pipeline.Workspace)/s/$(Build.Repository.Name)/${{ parameters.workingDir }}"
 
-    cd $(Pipeline.Workspace)/s/$(Build.Repository.Name)/${{ parameters.workingDir }}
+    echo "=== CURRENT DIRECTORY ==="
+    pwd
 
-    bash $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh \
+    bash \
+      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh \
       "${{ parameters.workingDir }}"
 
   displayName: Terragrunt Init
-  
+
   env:
-      ARM_CLIENT_ID: $(ARM_CLIENT_ID)
-      ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
-      ARM_TENANT_ID: $(ARM_TENANT_ID)
-      ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
-      TG_NON_INTERACTIVE: true
+    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+    ARM_TENANT_ID: $(ARM_TENANT_ID)
+    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+    TG_NON_INTERACTIVE: true
