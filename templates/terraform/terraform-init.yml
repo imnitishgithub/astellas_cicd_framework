@@ -3,6 +3,15 @@ parameters:
 
 steps:
 - bash: |
+    echo "=== VERIFY versions.tf CONTENT FOR CHILD MODULES ==="
+    echo "--- metastore_assignment/versions.tf ---"
+    cat $(Pipeline.Workspace)/s/$(Build.Repository.Name)/modules/adb_workspace_private/modules/metastore_assignment/versions.tf
+    echo ""
+    echo "--- workspace_group_assignment/versions.tf ---"
+    cat $(Pipeline.Workspace)/s/$(Build.Repository.Name)/modules/adb_workspace_private/modules/workspace_group_assignment/versions.tf
+  displayName: Debug - Verify versions.tf content
+
+- bash: |
     echo "PATH=$PATH"
     which terraform || true
     ls -l /usr/local/bin/terraform || true
