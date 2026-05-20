@@ -1,26 +1,25 @@
 #!/bin/bash
 set -e
 
-TF_VERSION=$1
+TERRAFORM_VERSION=$1
 
-echo "Installing Terraform v$TF_VERSION..."
+echo "Installing Terraform ${TERRAFORM_VERSION}"
 
-INSTALL_DIR="$PIPELINE_WORKSPACE/terraform-bin"
-mkdir -p $INSTALL_DIR
+if command -v terraform >/dev/null 2>&1; then
+    echo "Terraform already installed"
 
-if [ -f "$INSTALL_DIR/terraform" ]; then
-  echo "Terraform already exists in cache"
-else
-  sudo apt-get update -y
-  sudo apt-get install -y unzip
-
-  wget https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip
-
-  unzip terraform_${TF_VERSION}_linux_amd64.zip
-
-  sudo mv terraform /usr/local/bin/
-  sudo chmod +x /usr/local/bin/terraform
+    terraform version
+    exit 0
 fi
 
-echo "Terraform version:"
-$INSTALL_DIR/terraform version
+wget https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip
+
+unzip terraform_${TF_VERSION}_linux_amd64.zip
+
+sudo mv terraform /usr/local/bin/
+
+sudo chmod +x /usr/local/bin/terraform
+
+terraform version
+
+echo "Terraform installation completed"
