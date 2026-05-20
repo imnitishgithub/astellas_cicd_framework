@@ -3,6 +3,20 @@
 All notable changes to the CI/CD framework are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] - 2026-05-20
+
+### Added
+
+- `scripts/ado/validate_wheel_versions.sh`: PR validation checks that every wheel version defined in the bundle exists in the target volume. If a wheel is missing, the PR is blocked with a error *.whl NOT FOUND.
+- Validate the databricks bundle and provide the output as json.
+- Loads and parses the JSON.
+- Handles case where no wheels exist.
+- Extract wheel paths from the JSON.
+- Validates each wheel path using Databricks Files API.
+
+### Changed
+
+
 ## [v0.8.0] - 2026-05-14
 
 ### Added
@@ -139,8 +153,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OIDC-based Databricks authentication
 - Production deployment gating with `APPROVERS` file and `ManualValidation`
 - Helper scripts: `seed_python_toolcache.sh`, `install_databricks_cli.sh`, `run_bundle_command.sh`, `get_databricks_oidc_token.sh`
-
-[v0.8.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.6.0&targetVersion=GTv0.8.0
+[Unreleased]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.8.0&targetVersion=GTvunreleased
+[v0.8.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.7.0&targetVersion=GTv0.8.0
 [v0.7.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.6.0&targetVersion=GTv0.7.0
 [v0.6.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.5.0&targetVersion=GTv0.6.0
 [v0.5.0]: https://dev.azure.com/Astellas-DigitalX/ENABLEMENTX%20Data%20Foundations%20and%20Platforms/_git/astellas_cicd_framework/branchCompare?baseVersion=GTv0.4.0&targetVersion=GTv0.5.0
