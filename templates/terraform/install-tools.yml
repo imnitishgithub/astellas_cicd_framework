@@ -3,26 +3,35 @@ parameters:
   terragruntVersion: '1.0.4'
 
 steps:
-  - bash: |
-      FRAMEWORK_PATH="$(Pipeline.Workspace)/s/astellas_cicd_framework"
+- bash: |
 
-      echo "==== DEBUG PATH ===="
-      ls -l $FRAMEWORK_PATH/scripts/ado/terraform/
+    set -e
 
-      echo "==== FIX LINE ENDINGS ===="
-      sed -i 's/\r$//' $FRAMEWORK_PATH/scripts/ado/terraform/*.sh
+    FRAMEWORK_PATH="$(Pipeline.Workspace)/s/astellas_cicd_framework"
 
-      echo "==== FIX PERMISSIONS ===="
-      chmod +x $FRAMEWORK_PATH/scripts/ado/terraform/*.sh
+    echo "==== DEBUG PATH ===="
+    ls -l "$FRAMEWORK_PATH/scripts/ado/terraform/"
 
-      echo "==== VERIFY FILE TYPE ===="
-      file $FRAMEWORK_PATH/scripts/ado/terraform/install_terraform.sh
+    echo "==== FIX LINE ENDINGS ===="
+    sed -i 's/\r$//' "$FRAMEWORK_PATH/scripts/ado/terraform/"*.sh
 
-      echo "==== RUN VIA BASH (IMPORTANT FIX) ===="
+    echo "==== FIX PERMISSIONS ===="
+    chmod +x "$FRAMEWORK_PATH/scripts/ado/terraform/"*.sh
 
-      export PIPELINE_WORKSPACE=$(Pipeline.Workspace)
+    echo "==== VERIFY FILE TYPE ===="
+    file "$FRAMEWORK_PATH/scripts/ado/terraform/install_terraform.sh"
 
-      bash $FRAMEWORK_PATH/scripts/ado/terraform/install_terraform.sh ${{ parameters.terraformVersion }}
-      bash $FRAMEWORK_PATH/scripts/ado/terraform/install_terragrunt.sh ${{ parameters.terragruntVersion }}
+    echo "==== INSTALL TERRAFORM ===="
+    export PIPELINE_WORKSPACE=$(Pipeline.Workspace)
 
-    displayName: Install Terraform & Terragrunt
+    bash "$FRAMEWORK_PATH/scripts/ado/terraform/install_terraform.sh" \
+      "${{ parameters.terraformVersion }}"
+
+    echo "==== INSTALL TERRAGRUNT ===="
+
+    bash "$FRAMEWORK_PATH/scripts/ado/terraform/install_terragrunt.sh" \
+      "${{ parameters.terragruntVersion }}"
+
+    echo "==== TOOL INSTALLATION COMPLETED ===="
+
+  displayName: Install Terraform & Terragrunt
