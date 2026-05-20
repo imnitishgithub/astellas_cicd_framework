@@ -186,8 +186,14 @@ stages:
     and(
       succeeded(),
       ne(variables['Build.Reason'], 'PullRequest'),
-      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
-      eq('${{ parameters.environment }}', 'val')
+      eq('${{ parameters.environment }}', 'val'),
+      or(
+        eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+        and(
+          eq(variables['Build.Reason'], 'Manual'),
+          startsWith(variables['Build.SourceBranch'], 'refs/heads/')
+        )
+      )
     )
   variables:
     - group: ${{ parameters.variableGroupPrefix }}_${{ parameters.workspace }}_VAL
