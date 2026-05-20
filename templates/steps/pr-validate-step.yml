@@ -97,7 +97,7 @@ steps:
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh" \
       bundle-validate.json \
-      "${{ parameters.environment }}"
+      "${{ parameters.target }}"
   displayName: Validate pinned wheel versions
   env:
     DATABRICKS_AUTH_TYPE: env-oidc
