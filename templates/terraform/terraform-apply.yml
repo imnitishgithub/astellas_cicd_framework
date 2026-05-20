@@ -3,21 +3,23 @@ parameters:
 
 steps:
 
-  - template: install-tools.yml
-    parameters:
-      terraformVersion: '1.8.5'
-      terragruntVersion: '1.0.4'
+- bash: |
 
-  - bash: |
-      chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_apply.sh
+    export PATH=/usr/local/bin:$PATH
 
-      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_apply.sh ${{ parameters.workingDir }}
+    hash -r
 
-    displayName: Terragrunt Apply
+    chmod +x \
+      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_apply.sh
 
-    env:
-      ARM_CLIENT_ID: $(ARM_CLIENT_ID)
-      ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
-      ARM_TENANT_ID: $(ARM_TENANT_ID)
-      ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
-      TG_NON_INTERACTIVE: true    
+    $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_apply.sh \
+      "${{ parameters.workingDir }}"
+
+  displayName: Terragrunt Apply
+
+  env:
+    ARM_CLIENT_ID: $(ARM_CLIENT_ID)
+    ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+    ARM_TENANT_ID: $(ARM_TENANT_ID)
+    ARM_SUBSCRIPTION_ID: $(ARM_SUBSCRIPTION_ID)
+    TG_NON_INTERACTIVE: true
