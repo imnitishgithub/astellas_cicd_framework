@@ -1,13 +1,10 @@
 parameters:
   workingDir: ''
   destroy: false
+  terraformVersion: '1.8.5'
+  terragruntVersion: '1.0.4'
 
 steps:
-
-  - template: install-tools.yml
-    parameters:
-      terraformVersion: '1.8.5'
-      terragruntVersion: '1.0.4'
 
   - bash: |
       chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_plan.sh
