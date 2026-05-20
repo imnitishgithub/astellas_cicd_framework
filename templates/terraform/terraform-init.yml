@@ -2,8 +2,6 @@ parameters:
   workingDir: ''
 
 steps:
-  - checkout: self
-  - checkout: cicdFramework
 
   - bash: |
       set -e
