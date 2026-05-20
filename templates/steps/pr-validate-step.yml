@@ -91,12 +91,21 @@ steps:
     BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{parameters.target}}" "${BUNDLE_DIR}"
+    JSON_FILE="bundle_validate_${{ parameters.target }}.json"
+    echo "Expected validate output: $JSON_FILE"
 
-    echo "Running wheel version validation"
     sed -i 's/\r$//' "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
+    
+    if [ ! -f "$JSON_FILE" ]; then
+        echo "ERROR: Expected file '$JSON_FILE' not found"
+        echo "Directory contents:"
+        ls -al
+        exit 1
+    fi
+    echo "Running wheel version validation"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh" \
-      bundle-validate.json \
+      "$JSON_FILE" \
       "${{ parameters.target }}"
   displayName: Validate pinned wheel versions
   env:
