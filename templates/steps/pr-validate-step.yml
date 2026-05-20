@@ -93,8 +93,8 @@ steps:
     "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{parameters.target}}" "${BUNDLE_DIR}"
 
     echo "Running wheel version validation"
+    sed -i 's/\r$//' "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
-
     "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh" \
       bundle-validate.json \
       "${{ parameters.environment }}"
