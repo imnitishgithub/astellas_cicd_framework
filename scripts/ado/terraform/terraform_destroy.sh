@@ -1,11 +1,12 @@
 #!/bin/bash
 set -e
 
+# Ensure terraform/terragrunt binaries are on PATH
+export PATH=/usr/local/bin:$PATH
+
 WORKING_DIR=$1
 
 echo "Running Terragrunt Destroy"
-
-#export PATH=$PIPELINE_WORKSPACE/terraform-bin:$PATH
 
 cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR}
 
