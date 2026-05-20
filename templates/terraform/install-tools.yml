@@ -33,6 +33,14 @@ steps:
       $FRAMEWORK_PATH/scripts/ado/terraform/install_terragrunt.sh \
       ${{ parameters.terragruntVersion }}
 
+    echo "==== COPY BINARIES TO /usr/local/bin ===="
+
+    sudo cp $(which terraform) /usr/local/bin/terraform
+    sudo cp $(which terragrunt) /usr/local/bin/terragrunt
+
+    sudo chmod +x /usr/local/bin/terraform
+    sudo chmod +x /usr/local/bin/terragrunt
+
     export PATH=/usr/local/bin:$PATH
 
     hash -r
