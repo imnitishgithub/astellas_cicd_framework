@@ -3,6 +3,7 @@ parameters:
   terragruntVersion: '1.0.4'
 
 steps:
+
 - bash: |
 
     set -e
@@ -13,18 +14,28 @@ steps:
     ls -l $FRAMEWORK_PATH/scripts/ado/terraform/
 
     echo "==== FIX LINE ENDINGS ===="
-    sed -i 's/\r$//' $FRAMEWORK_PATH/scripts/ado/terraform/*.sh
+    sed -i 's/\r$//' \
+      $FRAMEWORK_PATH/scripts/ado/terraform/*.sh
 
     echo "==== FIX PERMISSIONS ===="
-    chmod +x $FRAMEWORK_PATH/scripts/ado/terraform/*.sh
+    chmod +x \
+      $FRAMEWORK_PATH/scripts/ado/terraform/*.sh
 
     echo "==== INSTALL TERRAFORM ===="
-    bash $FRAMEWORK_PATH/scripts/ado/terraform/install_terraform.sh \
+
+    bash \
+      $FRAMEWORK_PATH/scripts/ado/terraform/install_terraform.sh \
       ${{ parameters.terraformVersion }}
 
     echo "==== INSTALL TERRAGRUNT ===="
-    bash $FRAMEWORK_PATH/scripts/ado/terraform/install_terragrunt.sh \
+
+    bash \
+      $FRAMEWORK_PATH/scripts/ado/terraform/install_terragrunt.sh \
       ${{ parameters.terragruntVersion }}
+
+    export PATH=/usr/local/bin:$PATH
+
+    hash -r
 
     echo "==== VERIFY INSTALL ===="
 
