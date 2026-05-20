@@ -3,6 +3,11 @@ parameters:
 
 steps:
 
+- template: install-tools.yml
+  parameters:
+    terraformVersion: '1.8.5'
+    terragruntVersion: '1.0.4'
+
   - bash: |
       set -e
 
