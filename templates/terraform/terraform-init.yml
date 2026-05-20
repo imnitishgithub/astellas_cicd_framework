@@ -2,43 +2,17 @@ parameters:
   workingDir: ''
 
 steps:
-
 - bash: |
-
-    set -e
-
-    export PATH=/usr/local/bin:$PATH
-
-    hash -r
-
-    echo "=== DEBUG PATH ==="
     echo "PATH=$PATH"
-
-    echo "=== VERIFY TERRAFORM ==="
-    which terraform
-    terraform version
-
-    echo "=== VERIFY TERRAGRUNT ==="
-    which terragrunt
-    terragrunt --version
-
-    echo "=== SOURCE DIRECTORY ==="
-    echo "$BUILD_SOURCESDIRECTORY"
-
-    echo "=== REPOSITORY ==="
-    echo "$BUILD_REPOSITORY_NAME"
-
-    cd "$(Pipeline.Workspace)/s/$(Build.Repository.Name)/${{ parameters.workingDir }}"
-
-    echo "=== CURRENT DIRECTORY ==="
-    pwd
-
-    bash \
-      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh \
+    which terraform || true
+    ls -l /usr/local/bin/terraform || true
+    terraform version || true
+    which terragrunt || true
+    terragrunt --version || true
+    cd $(Pipeline.Workspace)/s/$(Build.Repository.Name)/${{ parameters.workingDir }}
+    bash $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh \
       "${{ parameters.workingDir }}"
-
   displayName: Terragrunt Init
-
   env:
     ARM_CLIENT_ID: $(ARM_CLIENT_ID)
     ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
