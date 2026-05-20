@@ -33,7 +33,8 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 |   |   |-- upload_wheel.sh             # Upload wheel artifact to Databricks volume
 |   |   |-- validate_bundle_permissions.py # Validate CAN_MANAGE permission
 |   |   |-- validate_framework_pin.sh   # Check the Framework pins branch / release tag
-|   |   `-- validate_release_tag.sh     # Validate calver release tag format + ordering
+|   |   |-- validate_release_tag.sh     # Validate calver release tag format + ordering
+|   |   `-- validate_wheel_versions.sh  # Validate that wheel versions exist in Databricks
 |   `-- dabs_helpers/                   # astellas_cicd_dabs Python package
 |       |-- pyproject.toml
 |       `-- astellas_cicd_dabs/         # Shared DAB loader modules consumed by bundle repos
