@@ -8,25 +8,27 @@ steps:
     terraformVersion: '1.8.5'
     terragruntVersion: '1.0.4'
 
-  - bash: |
-      set -e
+- bash: |
 
-      echo "=== CLEAN OLD CACHE ==="
+    echo "PATH=$PATH"
 
-      find . -type d -name ".terragrunt-cache" -exec rm -rf {} +
-      find . -type d -name ".terraform" -exec rm -rf {} +
-      find . -name ".terraform.lock.hcl" -delete
+    which terraform || true
 
-      echo "=== DEBUG PATH ==="
-      ls -R $(Pipeline.Workspace)/s
+    ls -l /usr/local/bin/terraform || true
 
-      chmod +x $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh
+    terraform version || true
 
-      echo "=== RUN TERRAFORM INIT ==="
+    which terragrunt || true
 
-      $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh ${{ parameters.workingDir }}
+    terragrunt --version || true
 
-    displayName: Terragrunt Init
+    cd $(Pipeline.Workspace)/s/$(Build.Repository.Name)/${{ parameters.workingDir }}
+
+    bash $(Pipeline.Workspace)/s/astellas_cicd_framework/scripts/ado/terraform/terraform_init.sh \
+      "${{ parameters.workingDir }}"
+
+  displayName: Terragrunt Init
+
 
     env:
       ARM_CLIENT_ID: $(ARM_CLIENT_ID)
