@@ -13,7 +13,7 @@ source $BUILD_SOURCESDIRECTORY/astellas_cicd_framework/scripts/ado/terraform/aut
 
 terragrunt run --all init -- -upgrade
 
-terragrunt run --all destroy \
+terragrunt run --all apply \
   --in-dir $PIPELINE_WORKSPACE/tfplan
 
 echo "Terraform Destroy completed successfully"
