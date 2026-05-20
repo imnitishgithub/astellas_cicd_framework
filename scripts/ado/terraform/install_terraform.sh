@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-TERRAFORM_VERSION=$1
+TF_VERSION=$1
 
 echo "Installing Terraform ${TERRAFORM_VERSION}"
 
