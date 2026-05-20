@@ -1,12 +1,9 @@
 parameters:
   workingDir: ''
+  terraformVersion: '1.8.5'
+  terragruntVersion: '1.0.4'
 
 steps:
-
-- template: install-tools.yml
-  parameters:
-    terraformVersion: '1.8.5'
-    terragruntVersion: '1.0.4'
 
 - bash: |
 
@@ -28,9 +25,8 @@ steps:
       "${{ parameters.workingDir }}"
 
   displayName: Terragrunt Init
-
-
-    env:
+  
+  env:
       ARM_CLIENT_ID: $(ARM_CLIENT_ID)
       ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
       ARM_TENANT_ID: $(ARM_TENANT_ID)
