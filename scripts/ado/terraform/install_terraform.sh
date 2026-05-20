@@ -3,7 +3,7 @@ set -e
 
 TF_VERSION=$1
 
-echo "Installing Terraform ${TERRAFORM_VERSION}"
+echo "Installing Terraform ${TF_VERSION}"
 
 if command -v terraform >/dev/null 2>&1; then
     echo "Terraform already installed"
