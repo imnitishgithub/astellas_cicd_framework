@@ -91,6 +91,8 @@ steps:
     BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{parameters.target}}" "${BUNDLE_DIR}"
+    echo "Listing output after bundle validate:"
+    ls -al
     JSON_FILE="bundle_validate_${{ parameters.target }}.json"
     echo "Expected validate output: $JSON_FILE"
 
