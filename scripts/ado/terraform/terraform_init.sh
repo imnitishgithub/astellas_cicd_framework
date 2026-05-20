@@ -1,7 +1,6 @@
 #!/bin/bash
 set -e
 
-# Ensure terraform/terragrunt binaries are on PATH
 export PATH=/usr/local/bin:$PATH
 
 WORKING_DIR=$1
@@ -12,10 +11,14 @@ echo "=== DEBUG ENV ==="
 echo "PATH=$PATH"
 
 echo "=== VERIFY TERRAFORM ==="
-
 which terraform || true
 ls -l /usr/local/bin/terraform || true
 terraform version
+
+echo "=== CLEARING TERRAGRUNT CACHE ==="
+find $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR} \
+  -type d -name ".terragrunt-cache" -exec rm -rf {} + 2>/dev/null || true
+echo "Cache cleared"
 
 cd $BUILD_SOURCESDIRECTORY/$BUILD_REPOSITORY_NAME/${WORKING_DIR}
 
