@@ -17,15 +17,17 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 |   |   |-- databricks-dab.yml     # Databricks Asset Bundle deployment pipeline
 |   |   `-- python-wheel.yml       # Python wheel build/deploy pipeline
 |   `-- steps/
-        |-- bundle-validate-step.yml     # Validate the bundle
-|       |-- databricks-bundle-deploy.yml # Shared bundle deploy + post-deploy jobs
+|       |-- bundle-deploy-step.yml       # Deploy bundle, optionally with --auto-approve
+|       |-- bundle-plan-step.yml         # Validate, summarize, plan, and detect destructive actions
 |       |-- install-dabs-helper.yml      # Pip-install astellas_cicd_dabs before bundle commands
+|       |-- pr-validate-step.yml         # PR validation step (validate + permission check)
 |       `-- python-wheel-deploy.yml      # Upload wheel to Databricks Volume
 |-- scripts/
 |   |-- ado/
 |   |   |-- build_wheel.sh              # Build wheel package
 |   |   |-- get_databricks_oidc_token.sh
 |   |   |-- install_databricks_cli.sh   # Install Databricks CLI on agent
+|   |   |-- parse_bundle_plan.sh        # Parse plan output and detect destructive actions
 |   |   |-- resolve_prd_approvers.sh    # Read APPROVERS section in consumer repo
 |   |   |-- run_bundle_command.sh       # Wrapper for validate/summary/deploy/run
 |   |   |-- setup_python.sh             # Setup Python (toolcache + optional venv)
@@ -37,15 +39,6 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 |   `-- dabs_helpers/                   # astellas_cicd_dabs Python package
 |       |-- pyproject.toml
 |       `-- astellas_cicd_dabs/         # Shared DAB loader modules consumed by bundle repos
-|--templates
-|   |-- pipelines
-|   |   |-- databricks-dab.yml
-|   |   `-- python-wheel.yml
-|   |-- steps
-|   |   |-- databricks-bundle-deploy.yml
-|   |   |-- install-dabs-helper.yml
-|   |   |-- pr-validate-step.yml
-|   |   `-- python-wheel-deploy.yml
 |-- tests/
 |   |-- run_all.sh                     # Test runner
 |   |-- helpers.sh                     # Shared test utilities

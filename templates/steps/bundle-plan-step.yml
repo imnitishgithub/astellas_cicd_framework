@@ -1,0 +1,69 @@
+parameters:
+- name: target
+  type: string
+
+- name: stageLabel
+  type: string
+  default: ''
+
+- name: pythonVersion
+  type: string
+  default: '3.12'
+
+- name: preDeploySteps
+  type: stepList
+  default: []
+
+steps:
+- checkout: cicdFramework
+  path: s/framework
+
+- download: current
+  artifact: bundle_source
+
+- bash: |
+    set -euo pipefail
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/setup_python.sh" \
+      "$(Agent.ToolsDirectory)" \
+      "$(Pipeline.Workspace)/bundle_source" \
+      "${{ parameters.pythonVersion }}"
+  displayName: Setup Python
+
+- template: install-dabs-helper.yml
+  parameters:
+    bundleDir: $(Pipeline.Workspace)/bundle_source
+
+- bash: |
+    set -euo pipefail
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/install_databricks_cli.sh"
+  displayName: Install Databricks CLI
+
+- ${{ each step in parameters.preDeploySteps }}:
+  - ${{ step }}
+
+- bash: |
+    set -euo pipefail
+    BUNDLE_DIR="$(Pipeline.Workspace)/bundle_source"
+    PLAN_FILE="$(Pipeline.Workspace)/bundle_plan_${{ parameters.target }}.txt"
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{ parameters.target }}" "${BUNDLE_DIR}"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" summary  "${{ parameters.target }}" "${BUNDLE_DIR}"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" plan     "${{ parameters.target }}" "${BUNDLE_DIR}" | tee "${PLAN_FILE}"
+    echo "##vso[task.uploadfile]${PLAN_FILE}"
+  displayName: Validate, summarize, and plan bundle (${{ parameters.stageLabel }})
+  env:
+    DATABRICKS_AUTH_TYPE: env-oidc
+    DATABRICKS_HOST: $(DATABRICKS_HOST)
+    DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+
+- bash: |
+    set -euo pipefail
+    PLAN_FILE="$(Pipeline.Workspace)/bundle_plan_${{ parameters.target }}.txt"
+    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/parse_bundle_plan.sh"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/parse_bundle_plan.sh" "${PLAN_FILE}"
+  name: plan
+  displayName: Detect destructive actions in plan

@@ -91,6 +91,10 @@ case "${command_name}" in
     if [[ "${BUNDLE_FORCE_LOCK:-true}" == "true" ]]; then
       deploy_args+=(--force-lock)
     fi
+    auto_approve_raw="${BUNDLE_AUTO_APPROVE:-false}"
+    if [[ "${auto_approve_raw,,}" == "true" ]]; then
+      deploy_args+=(--auto-approve)
+    fi
     run_databricks bundle deploy "${deploy_args[@]}"
     ;;
 

@@ -165,16 +165,59 @@ stages:
       - name: DATABRICKS_CLIENT_ID
         value: ${{ parameters.databricksClientId }}
   jobs:
-    - job: DeployDev
-      displayName: Validate and deploy to dev
+    - job: PlanDev
+      displayName: Plan bundle (dev)
       pool:
         name: $(POOL_NAME)
       steps:
-        - template: ../steps/databricks-bundle-deploy.yml
+        - template: ../steps/bundle-plan-step.yml
+          parameters:
+            target: dev
+            stageLabel: dev
+            pythonVersion: ${{ parameters.pythonVersion }}
+            preDeploySteps: ${{ parameters.preDeploySteps }}
+
+    - job: ApproveDestructiveDev
+      displayName: Approve destructive bundle changes (dev)
+      dependsOn: PlanDev
+      condition: eq(dependencies.PlanDev.outputs['plan.destructive'], 'true')
+      variables:
+        PLAN_SUMMARY: $[ dependencies.PlanDev.outputs['plan.planSummary'] ]
+      pool: server
+      steps:
+        - task: ManualValidation@1
+          displayName: Approve destructive bundle changes
+          inputs:
+            notifyUsers: $(Build.RequestedForEmail)
+            approvers: $(Build.RequestedForEmail)
+            instructions: |
+              Destructive bundle changes detected for dev. Plan summary:
+
+              $(PLAN_SUMMARY)
+            onTimeout: reject
+            timeoutInMinutes: 1440
+
+    - job: DeployDev
+      displayName: Deploy bundle (dev)
+      dependsOn:
+        - PlanDev
+        - ApproveDestructiveDev
+      condition: |
+        and(
+          succeeded('PlanDev'),
+          in(dependencies.ApproveDestructiveDev.result, 'Succeeded', 'Skipped')
+        )
+      variables:
+        DESTRUCTIVE: $[ dependencies.PlanDev.outputs['plan.destructive'] ]
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/bundle-deploy-step.yml
           parameters:
             target: dev
             stageLabel: dev
             bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+            autoApprove: $[ eq(variables['DESTRUCTIVE'], 'true') ]
             pythonVersion: ${{ parameters.pythonVersion }}
             preDeploySteps: ${{ parameters.preDeploySteps }}
             postDeploySteps: ${{ parameters.postDeploySteps }}
@@ -195,16 +238,59 @@ stages:
       - name: DATABRICKS_CLIENT_ID
         value: ${{ parameters.databricksClientId }}
   jobs:
-    - job: DeployVal
-      displayName: Validate and deploy to val
+    - job: PlanVal
+      displayName: Plan bundle (val)
       pool:
         name: $(POOL_NAME)
       steps:
-        - template: ../steps/databricks-bundle-deploy.yml
+        - template: ../steps/bundle-plan-step.yml
+          parameters:
+            target: val
+            stageLabel: val
+            pythonVersion: ${{ parameters.pythonVersion }}
+            preDeploySteps: ${{ parameters.preDeploySteps }}
+
+    - job: ApproveDestructiveVal
+      displayName: Approve destructive bundle changes (val)
+      dependsOn: PlanVal
+      condition: eq(dependencies.PlanVal.outputs['plan.destructive'], 'true')
+      variables:
+        PLAN_SUMMARY: $[ dependencies.PlanVal.outputs['plan.planSummary'] ]
+      pool: server
+      steps:
+        - task: ManualValidation@1
+          displayName: Approve destructive bundle changes
+          inputs:
+            notifyUsers: $(Build.RequestedForEmail)
+            approvers: $(Build.RequestedForEmail)
+            instructions: |
+              Destructive bundle changes detected for val. Plan summary:
+
+              $(PLAN_SUMMARY)
+            onTimeout: reject
+            timeoutInMinutes: 1440
+
+    - job: DeployVal
+      displayName: Deploy bundle (val)
+      dependsOn:
+        - PlanVal
+        - ApproveDestructiveVal
+      condition: |
+        and(
+          succeeded('PlanVal'),
+          in(dependencies.ApproveDestructiveVal.result, 'Succeeded', 'Skipped')
+        )
+      variables:
+        DESTRUCTIVE: $[ dependencies.PlanVal.outputs['plan.destructive'] ]
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/bundle-deploy-step.yml
           parameters:
             target: val
             stageLabel: val
             bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+            autoApprove: $[ eq(variables['DESTRUCTIVE'], 'true') ]
             pythonVersion: ${{ parameters.pythonVersion }}
             preDeploySteps: ${{ parameters.preDeploySteps }}
             postDeploySteps: ${{ parameters.postDeploySteps }}
@@ -269,11 +355,28 @@ stages:
           name: resolveApprovers
           displayName: Load PRD approvers from APPROVERS
 
+    - job: PlanPrd
+      displayName: Plan bundle (prd)
+      dependsOn: ResolvePrdApprovers
+      pool:
+        name: $(POOL_NAME)
+      steps:
+        - template: ../steps/bundle-plan-step.yml
+          parameters:
+            target: prd
+            stageLabel: prd
+            pythonVersion: ${{ parameters.pythonVersion }}
+            preDeploySteps: ${{ parameters.preDeploySteps }}
+
     - job: PrdApproval
       displayName: Approve Deployment (Production Only)
-      dependsOn: ResolvePrdApprovers
+      dependsOn:
+        - ResolvePrdApprovers
+        - PlanPrd
       variables:
         PRD_APPROVERS: $[ dependencies.ResolvePrdApprovers.outputs['resolveApprovers.PRD_APPROVERS'] ]
+        PLAN_SUMMARY: $[ dependencies.PlanPrd.outputs['plan.planSummary'] ]
+        DESTRUCTIVE: $[ dependencies.PlanPrd.outputs['plan.destructive'] ]
       pool: server
       steps:
         - task: ManualValidation@1
@@ -281,19 +384,30 @@ stages:
           inputs:
             notifyUsers: $(PRD_APPROVERS)
             approvers: $(PRD_APPROVERS)
+            instructions: |
+              Approve prd deployment.
+
+              Destructive actions: $(DESTRUCTIVE)
+              Plan summary:
+              $(PLAN_SUMMARY)
             onTimeout: reject
 
     - job: DeployPrd
       displayName: Validate and deploy to prd
-      dependsOn: PrdApproval
+      dependsOn:
+        - PrdApproval
+        - PlanPrd
+      variables:
+        DESTRUCTIVE: $[ dependencies.PlanPrd.outputs['plan.destructive'] ]
       pool:
         name: $(POOL_NAME)
       steps:
-        - template: ../steps/databricks-bundle-deploy.yml
+        - template: ../steps/bundle-deploy-step.yml
           parameters:
             target: prd
             stageLabel: prd
             bundleRunJobNames: ${{ parameters.bundleRunJobNames }}
+            autoApprove: $[ eq(variables['DESTRUCTIVE'], 'true') ]
             pythonVersion: ${{ parameters.pythonVersion }}
             preDeploySteps: ${{ parameters.preDeploySteps }}
             postDeploySteps: ${{ parameters.postDeploySteps }}

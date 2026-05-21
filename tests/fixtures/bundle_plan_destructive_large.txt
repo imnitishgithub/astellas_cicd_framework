@@ -1,0 +1,27 @@
+delete jobs.fake_pipeline_1
+delete jobs.fake_pipeline_2
+delete jobs.fake_pipeline_3
+delete jobs.fake_pipeline_4
+delete jobs.fake_pipeline_5
+delete jobs.fake_pipeline_6
+delete jobs.fake_pipeline_7
+delete jobs.fake_pipeline_8
+delete jobs.fake_pipeline_9
+delete jobs.fake_pipeline_10
+delete jobs.fake_pipeline_11
+delete jobs.fake_pipeline_12
+delete jobs.fake_pipeline_13
+delete jobs.fake_pipeline_14
+delete jobs.fake_pipeline_15
+delete jobs.fake_pipeline_16
+delete jobs.fake_pipeline_17
+delete jobs.fake_pipeline_18
+delete jobs.fake_pipeline_19
+delete jobs.fake_pipeline_20
+delete jobs.fake_pipeline_21
+delete jobs.fake_pipeline_22
+delete jobs.fake_pipeline_23
+delete jobs.fake_pipeline_24
+delete jobs.fake_pipeline_25
+
+Plan: 0 to add, 0 to change, 25 to delete, 0 unchanged

@@ -3,6 +3,16 @@
 All notable changes to the CI/CD framework are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Manual approval in deploy stage of `databricks-dab.yml` when the bundle plan has destructive actions.
+
+### Removed
+
+- `templates/steps/databricks-bundle-deploy.yml`: replaced by `bundle-plan-step.yml` and `bundle-deploy-step.yml`.
+
 ## [v0.8.0] - 2026-05-14
 
 ### Added

@@ -1,0 +1,4 @@
+delete jobs.sample_etl_job
+delete jobs.sample_etl_job.permissions
+
+Plan: 0 to add, 0 to change, 2 to delete, 2 unchanged
