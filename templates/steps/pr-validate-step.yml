@@ -88,6 +88,22 @@ steps:
 
 - bash: |
     set -euo pipefail
+
+    echo "Listing wheel directory"
+    databricks fs ls /Volumes/platform_assets_val/library_management/python_wheels/ || true
+    echo
+    echo "Recursively listing entire volume"
+    databricks fs ls -R /Volumes/platform_assets_val/ || true
+  displayName: "Debug: List wheels in Databricks Volume"
+  env:
+    DATABRICKS_AUTH_TYPE: env-oidc
+    DATABRICKS_HOST: $(DATABRICKS_HOST)
+    DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+
+- bash: |
+    set -euo pipefail
     JSON_FILE="$(Pipeline.Workspace)/s/self/bundle_validate_${{ parameters.target }}.json"
     echo "Using JSON file: $JSON_FILE"
     sed -i 's/\r$//' "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
