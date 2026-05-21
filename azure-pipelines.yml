@@ -11,6 +11,14 @@ pr:
 pool:
   vmImage: ubuntu-22.04
 
+variables:
+  - name: CONSUMER_ORG
+    value: https://dev.azure.com/Astellas-DigitalX
+  - name: CONSUMER_PROJECT
+    value: ENABLEMENTX Data Foundations and Platforms
+  - name: CONSUMER_PIPELINE_ID
+    value: '<TBD-set-after-Phase-4>'
+
 stages:
 - stage: Validate
   displayName: PR Validation
@@ -27,3 +35,42 @@ stages:
             chmod +x tests/run_all.sh
             tests/run_all.sh
           displayName: Run framework tests
+          env:
+            SYSTEM_COLLECTIONURI: $(System.CollectionUri)
+            SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+- stage: IntegrationE2E
+  displayName: DAB integration E2E
+  dependsOn: Validate
+  condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'))
+  jobs:
+    - deployment: DriveE2E
+      displayName: Drive consumer builds and auto-approve gate
+      environment: e2e_harness
+      timeoutInMinutes: 30
+      strategy:
+        runOnce:
+          deploy:
+            steps:
+              - checkout: self
+                clean: true
+
+              - bash: |
+                  set -euo pipefail
+                  PR_BRANCH="${SYSTEM_PULLREQUEST_SOURCEBRANCH#refs/heads/}"
+                  echo "##vso[task.setvariable variable=FRAMEWORK_REF]${PR_BRANCH}"
+                displayName: Resolve framework ref from PR source branch
+
+              - bash: |
+                  set -euo pipefail
+                  chmod +x scripts/ado/run_e2e_harness.sh
+                  scripts/ado/run_e2e_harness.sh test/e2e_baseline
+                  scripts/ado/run_e2e_harness.sh test/e2e_destructive
+                displayName: Run E2E harness (baseline then destructive)
+                env:
+                  CONSUMER_PIPELINE_ID: $(CONSUMER_PIPELINE_ID)
+                  CONSUMER_PROJECT: $(CONSUMER_PROJECT)
+                  CONSUMER_ORG: $(CONSUMER_ORG)
+                  FRAMEWORK_REF: $(FRAMEWORK_REF)
+                  BUNDLE_ID: e2e_$(Build.BuildId)
+                  SYSTEM_ACCESSTOKEN: $(System.AccessToken)
