@@ -74,14 +74,14 @@ for WHEEL in $WHEEL_PATHS; do
   echo "Checking: $WHEEL"
 
   if OUTPUT=$(databricks fs ls "$WHEEL" 2>&1); then
-    echo "  ✔ Exists"
+    echo "Exists"
   else
     EXIT_CODE=$?
     if echo "$OUTPUT" | grep -qi "permission denied"; then
-      echo "  ⚠ Permission denied — skipping"
+      echo "Permission denied — skipping"
       echo "##vso[task.logissue type=warning]Permission denied for wheel: $WHEEL"
     else
-      echo "  ✖ NOT FOUND"
+      echo "NOT FOUND"
       echo "##vso[task.logissue type=error]Missing wheel: $WHEEL"
       FAILED=1
     fi
