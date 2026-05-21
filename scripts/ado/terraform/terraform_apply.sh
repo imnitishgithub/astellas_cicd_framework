@@ -14,6 +14,6 @@ source $BUILD_SOURCESDIRECTORY/astellas_cicd_framework/scripts/ado/terraform/aut
 
 terragrunt run --all init -- -upgrade
 
-terragrunt run --all apply --in-dir $PIPELINE_WORKSPACE/tfplan
+terragrunt run --all apply --out-dir $PIPELINE_WORKSPACE/tfplan
 
 echo "Terraform Apply completed successfully"
