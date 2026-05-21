@@ -1,0 +1,16 @@
+{
+  "records": [
+    {
+      "id": "stage-deploy-dev",
+      "type": "Stage",
+      "state": "completed",
+      "result": "succeeded"
+    },
+    {
+      "id": "approval-1",
+      "type": "Checkpoint.Approval",
+      "state": "completed",
+      "result": "approved"
+    }
+  ]
+}

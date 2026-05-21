@@ -1,0 +1,10 @@
+{
+  "records": [
+    {
+      "id": "stage-deploy-dev",
+      "type": "Stage",
+      "state": "completed",
+      "result": "failed"
+    }
+  ]
+}
