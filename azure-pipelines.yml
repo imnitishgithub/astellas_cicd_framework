@@ -17,7 +17,7 @@ variables:
   - name: CONSUMER_PROJECT
     value: ENABLEMENTX Data Foundations and Platforms
   - name: CONSUMER_PIPELINE_ID
-    value: '<TBD-set-after-Phase-4>'
+    value: '482'
 
 stages:
 - stage: Validate
