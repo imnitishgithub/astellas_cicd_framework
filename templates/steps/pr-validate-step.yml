@@ -36,7 +36,7 @@ steps:
     set -euo pipefail
     sed -i 's/\r$//' "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"
-    "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh"\
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_framework_pin.sh" \
       "$(Pipeline.Workspace)/s/self/azure-pipelines.yml"
   displayName: "Checking release tag for framework"
 
@@ -47,7 +47,6 @@ steps:
     "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_approvers.sh" \
       "$(Agent.ToolsDirectory)" \
       "$(Pipeline.Workspace)/s/self/APPROVERS"
-  
   displayName: Checking Approvers files and Approvers validation
   env:
     SYSTEM_ACCESSTOKEN: $(System.AccessToken)
@@ -73,42 +72,24 @@ steps:
 
 - bash: |
     set -euo pipefail
-    export SYSTEM_ACCESSTOKEN="$(System.AccessToken)"
-    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh"
-    export DATABRICKS_TOKEN="$("$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh")"
-    echo "Databricks token acquired"
-    export DATABRICKS_HOST="${DATABRICKS_HOST}"
-    echo "Host: $DATABRICKS_HOST"
-  displayName: Authenticate Databricks CLI
-- bash: |
-    set -euo pipefail
-
-    echo "Preparing Databricks authentication"
-    export DATABRICKS_HOST="${DATABRICKS_HOST}"
-    export DATABRICKS_OIDC_TOKEN="$("$(Pipeline.Workspace)/s/framework/scripts/ado/get_databricks_oidc_token.sh")"
-
-    echo "Running bundle validate to produce JSON"
     BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
-    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" \
-        validate "${{ parameters.target }}" "${BUNDLE_DIR}"
 
-    echo "Searching for generated JSON file..."
-    FOUND_JSON=$(find "$(Pipeline.Workspace)/s/self" -type f -name "bundle_validate_${{ parameters.target }}.json" | head -n 1 || true)
+    # Validate + Plan (only validation run)
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{ parameters.target }}" "${BUNDLE_DIR}"
+    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" plan "${{ parameters.target }}" "${BUNDLE_DIR}"
+  displayName: Validate and plan (${{ parameters.stageLabel }})
+  env:
+    DATABRICKS_AUTH_TYPE: env-oidc
+    DATABRICKS_HOST: $(DATABRICKS_HOST)
+    DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
 
-    if [ -z "$FOUND_JSON" ]; then
-        echo "ERROR: Could not find bundle_validate_${{ parameters.target }}.json anywhere."
-        echo "Directory tree (first 5 levels):"
-        find "$(Pipeline.Workspace)/s/self" -maxdepth 5 -type f
-        exit 1
-    fi
-
-    echo "Found JSON at: $FOUND_JSON"
-    cp -v "$FOUND_JSON" .
-
-    JSON_FILE="bundle_validate_${{ parameters.target }}.json"
-
-    echo "Running wheel version validation"
+- bash: |
+    set -euo pipefail
+    JSON_FILE="$(Pipeline.Workspace)/s/self/bundle_validate_${{ parameters.target }}.json"
+    echo "Using JSON file: $JSON_FILE"
     sed -i 's/\r$//' "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
     chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh"
     "$(Pipeline.Workspace)/s/framework/scripts/ado/validate_wheel_versions.sh" \
@@ -122,25 +103,8 @@ steps:
     SYSTEM_ACCESSTOKEN: $(System.AccessToken)
     SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
 
-
-- bash: |
-    set -euo pipefail
-    BUNDLE_DIR="$(Pipeline.Workspace)/s/self"
-    chmod +x "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh"
-    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" validate "${{parameters.target}}" "${BUNDLE_DIR}"
-    "$(Pipeline.Workspace)/s/framework/scripts/ado/run_bundle_command.sh" plan "${{parameters.target}}" "${BUNDLE_DIR}"
-  displayName: Validate and plan (${{ parameters.stageLabel }})
-  env:
-    DATABRICKS_AUTH_TYPE: env-oidc
-    DATABRICKS_HOST: $(DATABRICKS_HOST)
-    DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
-    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
-    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
-
-
 - ${{ if eq(parameters.checkPermissions, true) }}:
   - bash: |
       python $(Pipeline.Workspace)/s/framework/scripts/ado/validate_bundle_permissions.py bundle_validate_${{parameters.target}}.json
     workingDirectory: $(Pipeline.Workspace)/s/self
     displayName: 'Validate bundle permissions'
-    
