@@ -89,16 +89,22 @@ steps:
 - bash: |
     set -euo pipefail
 
-    echo "Listing wheel directory"
+    echo "=== Listing wheel directory ==="
     databricks fs ls /Volumes/platform_assets_val/library_management/python_wheels/ || true
+
     echo
-    echo "Recursively listing entire volume"
-    databricks fs ls -R /Volumes/platform_assets_val/ || true
+    echo "=== Listing catalog ==="
+    databricks fs ls /Volumes/platform_assets_val/ || true
+
+    echo
+    echo "=== Listing schema ==="
+    databricks fs ls /Volumes/platform_assets_val/library_management/ || true
   displayName: "Debug: List wheels in Databricks Volume"
   env:
     DATABRICKS_AUTH_TYPE: env-oidc
     DATABRICKS_HOST: $(DATABRICKS_HOST)
     DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+    DATABRICKS_OIDC_TOKEN: $(System.AccessToken)
     SYSTEM_ACCESSTOKEN: $(System.AccessToken)
     SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
 
