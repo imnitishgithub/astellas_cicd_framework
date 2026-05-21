@@ -57,12 +57,17 @@ stages:
 
               - bash: |
                   set -euo pipefail
+                  : "${SYSTEM_PULLREQUEST_SOURCEBRANCH:?SYSTEM_PULLREQUEST_SOURCEBRANCH must be set; this stage only runs on PR builds}"
                   PR_BRANCH="${SYSTEM_PULLREQUEST_SOURCEBRANCH#refs/heads/}"
                   echo "##vso[task.setvariable variable=FRAMEWORK_REF]${PR_BRANCH}"
                 displayName: Resolve framework ref from PR source branch
 
               - bash: |
                   set -euo pipefail
+                  if [[ "${CONSUMER_PIPELINE_ID}" == "<TBD"* ]]; then
+                    echo "CONSUMER_PIPELINE_ID is still a placeholder; Phase 4 must register the consumer pipeline and substitute the real ID" >&2
+                    exit 1
+                  fi
                   chmod +x scripts/ado/run_e2e_harness.sh
                   scripts/ado/run_e2e_harness.sh test/e2e_baseline
                   scripts/ado/run_e2e_harness.sh test/e2e_destructive
