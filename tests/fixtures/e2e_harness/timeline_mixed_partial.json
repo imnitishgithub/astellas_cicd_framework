@@ -1,0 +1,16 @@
+{
+  "records": [
+    {
+      "id": "stage-publish",
+      "type": "Stage",
+      "state": "completed",
+      "result": "succeeded"
+    },
+    {
+      "id": "stage-deploy-dev",
+      "type": "Stage",
+      "state": "inProgress",
+      "result": null
+    }
+  ]
+}

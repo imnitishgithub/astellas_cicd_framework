@@ -58,10 +58,19 @@ for r in data.get("records", []):
   terminal="$(echo "${timeline}" | python3 -c '
 import json, sys
 data = json.load(sys.stdin)
-for r in data.get("records", []):
-    if r.get("type") == "Stage" and r.get("state") == "completed":
-        print(r.get("result", ""))
-        break
+stages = [r for r in data.get("records", []) if r.get("type") == "Stage"]
+if not stages:
+    sys.exit(0)
+if all(s.get("state") == "completed" for s in stages):
+    results = [s.get("result", "") for s in stages]
+    if all(r == "succeeded" for r in results):
+        print("succeeded")
+    else:
+        # Surface the first non-succeeded result so logs are informative
+        for r in results:
+            if r != "succeeded":
+                print(r)
+                break
 ')"
 
   if [[ -n "${terminal}" ]]; then

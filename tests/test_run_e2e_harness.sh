@@ -11,6 +11,7 @@ FIXTURES="${_SCRIPT_DIR}/fixtures/e2e_harness"
 setup_mocks() {
   MOCK_BIN="$(mktemp -d)"
   MOCK_STATE="${MOCK_BIN}/state"
+  _ORIG_PATH="$PATH"
   : > "$MOCK_STATE"
   cat > "${MOCK_BIN}/az" <<EOF
 #!/usr/bin/env bash
@@ -37,7 +38,7 @@ EOF
 }
 
 teardown_mocks() {
-  export PATH="${PATH#${MOCK_BIN}:}"
+  export PATH="$_ORIG_PATH"
   rm -rf "$MOCK_BIN"
 }
 
@@ -101,6 +102,36 @@ if grep -q 'PATCH.*pipelines/approvals' "${MOCK_STATE}.curl_calls"; then
   (( ++_PASS ))
 else
   echo "  FAIL | PATCH /pipelines/approvals was NOT called"
+  (( ++_FAIL ))
+fi
+teardown_mocks
+
+echo "-- Partial stages: don't exit early --"
+setup_mocks
+# Mock returns mixed_partial twice, then succeeded
+cat > "${MOCK_BIN}/curl" <<EOF
+#!/usr/bin/env bash
+echo "curl \$*" >> "${MOCK_STATE}.curl_calls"
+COUNT_FILE="${MOCK_STATE}.curl_count"
+COUNT="\$(cat "\${COUNT_FILE}" 2>/dev/null || echo 0)"
+COUNT=\$((COUNT + 1))
+echo "\$COUNT" > "\$COUNT_FILE"
+if [[ "\$COUNT" -le 2 ]]; then
+  cat "${FIXTURES}/timeline_mixed_partial.json"
+else
+  cat "${FIXTURES}/timeline_succeeded.json"
+fi
+EOF
+chmod +x "${MOCK_BIN}/curl"
+run_test "all stages required before terminal" PASS run_with_env test/e2e_baseline
+
+# Confirm polling happened at least 3 times
+COUNT="$(cat "${MOCK_STATE}.curl_count" 2>/dev/null || echo 0)"
+if (( COUNT >= 3 )); then
+  echo "  OK   | polled ${COUNT} times (expected >=3)"
+  (( ++_PASS ))
+else
+  echo "  FAIL | polled only ${COUNT} times"
   (( ++_FAIL ))
 fi
 teardown_mocks
