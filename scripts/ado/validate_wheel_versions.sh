@@ -47,24 +47,6 @@ echo "Found wheel paths:"
 echo "$WHEEL_PATHS"
 echo
 
-echo "Retrieving Databricks OIDC token..."
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OIDC_SCRIPT="$SCRIPT_DIR/get_databricks_oidc_token.sh"
-
-if [[ ! -f "$OIDC_SCRIPT" ]]; then
-  echo "ERROR: Missing OIDC token script: $OIDC_SCRIPT"
-  exit 1
-fi
-
-export DATABRICKS_OIDC_TOKEN="$("$OIDC_SCRIPT")"
-
-if [[ -z "$DATABRICKS_OIDC_TOKEN" ]]; then
-  echo "ERROR: Failed to retrieve OIDC token"
-  exit 1
-fi
-
-echo "OIDC token retrieved."
 FAILED=0
 
 echo "Checking wheel paths in Databricks Files API..."
