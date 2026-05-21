@@ -17,7 +17,7 @@ mkdir -p $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan
 
 terragrunt run --all init -- -upgrade
 
-if [ "$DESTROY" = "true" ]; then
+if [ "${DESTROY,,}" = "true" ]; then
     echo "Running Destroy Plan"
 
     terragrunt run --all plan -destroy \
