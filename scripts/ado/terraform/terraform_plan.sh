@@ -20,8 +20,9 @@ terragrunt run --all init -- -upgrade
 if [ "${DESTROY,,}" = "true" ]; then
     echo "Running Destroy Plan"
 
-    terragrunt run --all plan -destroy \
-      --out-dir $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan
+    terragrunt run --all plan \
+      --out-dir $BUILD_ARTIFACTSTAGINGDIRECTORY/tfplan \
+      -- -destroy
 else
     echo "Running Normal Plan"
 
