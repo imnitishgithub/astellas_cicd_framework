@@ -69,43 +69,6 @@ echo failed > "${MOCK_STATE}.next_timeline"
 run_test "failed build returns non-zero" FAIL run_with_env test/e2e_baseline
 teardown_mocks
 
-echo "-- Pending approval gets auto-approved --"
-setup_mocks
-# First call returns pending, second returns succeeded.
-# We model this with a counter in the mock.
-cat > "${MOCK_BIN}/curl" <<EOF
-#!/usr/bin/env bash
-echo "curl \$*" >> "${MOCK_STATE}.curl_calls"
-COUNT_FILE="${MOCK_STATE}.curl_count"
-COUNT="\$(cat "\${COUNT_FILE}" 2>/dev/null || echo 0)"
-COUNT=\$((COUNT + 1))
-echo "\$COUNT" > "\$COUNT_FILE"
-case "\$*" in
-  *PATCH*pipelines/approvals*)
-    echo '{"value":[{"id":"approval-1","status":"approved"}]}'
-    ;;
-  *)
-    if [[ "\$COUNT" -le 1 ]]; then
-      cat "${FIXTURES}/timeline_pending_approval.json"
-    else
-      cat "${FIXTURES}/timeline_succeeded.json"
-    fi
-    ;;
-esac
-EOF
-chmod +x "${MOCK_BIN}/curl"
-run_test "pending approval is approved and build completes" PASS run_with_env test/e2e_destructive
-
-# Verify PATCH was called
-if grep -q 'PATCH.*pipelines/approvals' "${MOCK_STATE}.curl_calls"; then
-  echo "  OK   | PATCH /pipelines/approvals was called"
-  (( ++_PASS ))
-else
-  echo "  FAIL | PATCH /pipelines/approvals was NOT called"
-  (( ++_FAIL ))
-fi
-teardown_mocks
-
 echo "-- Partial stages: don't exit early --"
 setup_mocks
 # Mock returns mixed_partial twice, then succeeded

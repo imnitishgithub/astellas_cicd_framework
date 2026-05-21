@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Queue a consumer pipeline build, poll its timeline, auto-approve any pending
-# Checkpoint.Approval scoped to this build, exit 0 if the build succeeded.
+# Queue a consumer pipeline build, poll its timeline until all stages reach a
+# terminal state, exit 0 if every stage succeeded.
 set -euo pipefail
 
 CONSUMER_BRANCH="${1:?usage: run_e2e_harness.sh <consumer_branch>}"
@@ -34,26 +34,6 @@ while (( $(date +%s) < DEADLINE )); do
   timeline="$(curl -fsS \
     -H "Authorization: Bearer ${SYSTEM_ACCESSTOKEN}" \
     "${CONSUMER_ORG}/${CONSUMER_PROJECT// /%20}/_apis/build/builds/${BUILD_ID}/timeline?api-version=7.1-preview.2")"
-
-  pending="$(echo "${timeline}" | python3 -c '
-import json, sys
-data = json.load(sys.stdin)
-for r in data.get("records", []):
-    if r.get("type") == "Checkpoint.Approval" and r.get("state") == "pending":
-        print(r["id"])
-')"
-
-  if [[ -n "${pending}" ]]; then
-    while IFS= read -r approval_id; do
-      echo "[harness] approving ${approval_id}"
-      curl -fsS -X PATCH \
-        -H "Authorization: Bearer ${SYSTEM_ACCESSTOKEN}" \
-        -H "Content-Type: application/json" \
-        -d "[{\"approvalId\":\"${approval_id}\",\"status\":\"approved\",\"comment\":\"harness auto-approve\"}]" \
-        "${CONSUMER_ORG}/${CONSUMER_PROJECT// /%20}/_apis/pipelines/approvals?api-version=7.1-preview.1" \
-        >/dev/null
-    done <<< "${pending}"
-  fi
 
   terminal="$(echo "${timeline}" | python3 -c '
 import json, sys

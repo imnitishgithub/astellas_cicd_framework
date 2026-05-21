@@ -45,7 +45,7 @@ stages:
   condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'))
   jobs:
     - deployment: DriveE2E
-      displayName: Drive consumer builds and auto-approve gate
+      displayName: Drive consumer baseline build
       environment: e2e_harness
       timeoutInMinutes: 30
       strategy:
@@ -70,8 +70,7 @@ stages:
                   fi
                   chmod +x scripts/ado/run_e2e_harness.sh
                   scripts/ado/run_e2e_harness.sh test/e2e_baseline
-                  scripts/ado/run_e2e_harness.sh test/e2e_destructive
-                displayName: Run E2E harness (baseline then destructive)
+                displayName: Run E2E harness (baseline)
                 env:
                   CONSUMER_PIPELINE_ID: $(CONSUMER_PIPELINE_ID)
                   CONSUMER_PROJECT: $(CONSUMER_PROJECT)
