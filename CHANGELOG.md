@@ -7,14 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `scripts/ado/validate_wheel_versions.sh`: PR validation checks that every wheel version defined in the bundle exists in the target volume. If a wheel is missing, the PR is blocked with a error *.whl NOT FOUND.
-- Validate the databricks bundle and provide the output as json.
-- Loads and parses the JSON.
-- Handles case where no wheels exist.
-- Extract wheel paths from the JSON.
-- Validates each wheel path using Databricks Files API.
+- `scripts/ado/validate_wheel_versions.sh`: PR fails if any wheel pinned in the bundle does not exist in the target volume.
 
 ### Changed
+
+- `templates/steps/pr-validate-step.yml`: runs the wheel-version check before bundle validate.
 
 
 ## [v0.8.0] - 2026-05-14
