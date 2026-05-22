@@ -104,7 +104,7 @@ check_section_not_empty() {
   local section_data="$2"
 
   local count
-  count=$(echo "${section_data}" | grep -v '^[[:space:]]*$' | wc -l | tr -d ' ')
+  count=$(echo "${section_data}" | grep -v '^[[:space:]]*$' | wc -l | tr -d ' ' || true)
   if [[ "$count" -eq 0 ]]; then
     echo "##vso[task.logissue type=error]The '${section_name}' section is empty."
     exit 1
