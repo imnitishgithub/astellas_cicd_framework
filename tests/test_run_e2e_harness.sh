@@ -22,9 +22,21 @@ EOF
   cat > "${MOCK_BIN}/curl" <<EOF
 #!/usr/bin/env bash
 echo "curl \$*" >> "${MOCK_STATE}.curl_calls"
+out_file=""
+args=("\$@")
+for i in "\${!args[@]}"; do
+  if [[ "\${args[\$i]}" == "-o" ]]; then
+    out_file="\${args[\$((i+1))]}"
+  fi
+done
 case "\$*" in
   *"/runs?"*)
-    cat "${FIXTURES}/queue_response.json"
+    if [[ -n "\${out_file}" ]]; then
+      cat "${FIXTURES}/queue_response.json" > "\${out_file}"
+      printf "200"
+    else
+      cat "${FIXTURES}/queue_response.json"
+    fi
     ;;
   *"/timeline?"*)
     next="\$(cat "${MOCK_STATE}.next_timeline" 2>/dev/null || echo "succeeded")"
@@ -79,9 +91,21 @@ setup_mocks
 cat > "${MOCK_BIN}/curl" <<EOF
 #!/usr/bin/env bash
 echo "curl \$*" >> "${MOCK_STATE}.curl_calls"
+out_file=""
+args=("\$@")
+for i in "\${!args[@]}"; do
+  if [[ "\${args[\$i]}" == "-o" ]]; then
+    out_file="\${args[\$((i+1))]}"
+  fi
+done
 case "\$*" in
   *"/runs?"*)
-    cat "${FIXTURES}/queue_response.json"
+    if [[ -n "\${out_file}" ]]; then
+      cat "${FIXTURES}/queue_response.json" > "\${out_file}"
+      printf "200"
+    else
+      cat "${FIXTURES}/queue_response.json"
+    fi
     ;;
   *"/timeline?"*)
     COUNT_FILE="${MOCK_STATE}.curl_count"

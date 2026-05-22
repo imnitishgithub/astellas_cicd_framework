@@ -36,12 +36,24 @@ queue_body=$(cat <<EOF
 EOF
 )
 
-queue_json="$(curl -fsS \
+queue_response_file="$(mktemp)"
+queue_status="$(curl -sS \
+  -o "${queue_response_file}" \
+  -w "%{http_code}" \
   -X POST \
   -H "Authorization: Bearer ${SYSTEM_ACCESSTOKEN}" \
   -H "Content-Type: application/json" \
   -d "${queue_body}" \
   "${CONSUMER_ORG}/${CONSUMER_PROJECT// /%20}/_apis/pipelines/${CONSUMER_PIPELINE_ID}/runs?api-version=7.1")"
+
+if [[ "${queue_status}" != 2* ]]; then
+  echo "[harness] queue failed: HTTP ${queue_status}" >&2
+  cat "${queue_response_file}" >&2 || true
+  echo >&2
+  exit 1
+fi
+
+queue_json="$(cat "${queue_response_file}")"
 
 BUILD_ID="$(echo "${queue_json}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
 echo "[harness] queued build ${BUILD_ID}"
