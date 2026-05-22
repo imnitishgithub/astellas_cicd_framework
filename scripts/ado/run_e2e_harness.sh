@@ -15,17 +15,33 @@ CONSUMER_BRANCH="${1:?usage: run_e2e_harness.sh <consumer_branch>}"
 POLL_INTERVAL_SECONDS="${POLL_INTERVAL_SECONDS:-15}"
 POLL_TIMEOUT_SECONDS="${POLL_TIMEOUT_SECONDS:-1800}"
 
-export AZURE_DEVOPS_EXT_PAT="${SYSTEM_ACCESSTOKEN}"
-
 echo "[harness] queueing consumer build: branch=${CONSUMER_BRANCH} frameworkRef=${FRAMEWORK_REF} bundle_id=${BUNDLE_ID}"
 
-queue_json="$(az pipelines run \
-  --id "${CONSUMER_PIPELINE_ID}" \
-  --org "${CONSUMER_ORG}" \
-  --project "${CONSUMER_PROJECT}" \
-  --branch "${CONSUMER_BRANCH}" \
-  --parameters "frameworkRef=${FRAMEWORK_REF}" "bundleId=${BUNDLE_ID}" \
-  -o json)"
+# Use Pipelines REST POST instead of `az pipelines run` so the call does not
+# require the caller's build identity to have Read on the consumer repo.
+# `az pipelines run --branch` does a client-side `az repos show` lookup that
+# fails when the framework's build identity is not authorized on the consumer
+# repo via `resources.repositories`; the REST endpoint trusts the body.
+if [[ "${CONSUMER_BRANCH}" == refs/* ]]; then
+  CONSUMER_REF="${CONSUMER_BRANCH}"
+else
+  CONSUMER_REF="refs/heads/${CONSUMER_BRANCH}"
+fi
+
+queue_body=$(cat <<EOF
+{
+  "resources": {"repositories": {"self": {"refName": "${CONSUMER_REF}"}}},
+  "templateParameters": {"frameworkRef": "${FRAMEWORK_REF}", "bundleId": "${BUNDLE_ID}"}
+}
+EOF
+)
+
+queue_json="$(curl -fsS \
+  -X POST \
+  -H "Authorization: Bearer ${SYSTEM_ACCESSTOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "${queue_body}" \
+  "${CONSUMER_ORG}/${CONSUMER_PROJECT// /%20}/_apis/pipelines/${CONSUMER_PIPELINE_ID}/runs?api-version=7.1")"
 
 BUILD_ID="$(echo "${queue_json}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
 echo "[harness] queued build ${BUILD_ID}"

@@ -4,9 +4,10 @@ source "$(dirname "$0")/helpers.sh"
 SCRIPT="${SCRIPTS_DIR}/run_e2e_harness.sh"
 FIXTURES="${_SCRIPT_DIR}/fixtures/e2e_harness"
 
-# Each test sets up a temp PATH override so `az` and `curl` are mocked.
-# The mock scripts read a script-state file written by the test to decide
-# which response to return on each call.
+# Each test sets up a temp PATH override so `curl` is mocked. The mock routes
+# by URL: `/runs?` is the queue POST, `/timeline?` is the polling GET.
+# `az` is no longer used; an `az` mock that always errors guards against
+# regression.
 
 setup_mocks() {
   MOCK_BIN="$(mktemp -d)"
@@ -15,23 +16,25 @@ setup_mocks() {
   : > "$MOCK_STATE"
   cat > "${MOCK_BIN}/az" <<EOF
 #!/usr/bin/env bash
-echo "az \$*" >> "${MOCK_STATE}.az_calls"
-case "\$*" in
-  *"pipelines run"*)
-    cat "${FIXTURES}/queue_response.json"
-    ;;
-  *)
-    echo "unexpected az call: \$*" >&2
-    exit 99
-    ;;
-esac
+echo "unexpected az call: \$*" >&2
+exit 99
 EOF
   cat > "${MOCK_BIN}/curl" <<EOF
 #!/usr/bin/env bash
 echo "curl \$*" >> "${MOCK_STATE}.curl_calls"
-# script under test picks fixture by reading "${MOCK_STATE}.next_timeline"
-next="\$(cat "${MOCK_STATE}.next_timeline" 2>/dev/null || echo "succeeded")"
-cat "${FIXTURES}/timeline_\${next}.json"
+case "\$*" in
+  *"/runs?"*)
+    cat "${FIXTURES}/queue_response.json"
+    ;;
+  *"/timeline?"*)
+    next="\$(cat "${MOCK_STATE}.next_timeline" 2>/dev/null || echo "succeeded")"
+    cat "${FIXTURES}/timeline_\${next}.json"
+    ;;
+  *)
+    echo "unexpected curl call: \$*" >&2
+    exit 99
+    ;;
+esac
 EOF
   chmod +x "${MOCK_BIN}/az" "${MOCK_BIN}/curl"
   export PATH="${MOCK_BIN}:${PATH}"
@@ -71,19 +74,31 @@ teardown_mocks
 
 echo "-- Partial stages: don't exit early --"
 setup_mocks
-# Mock returns mixed_partial twice, then succeeded
+# Mock returns mixed_partial twice on timeline polls, then succeeded.
+# Queue POST short-circuits to queue_response.json without touching the count.
 cat > "${MOCK_BIN}/curl" <<EOF
 #!/usr/bin/env bash
 echo "curl \$*" >> "${MOCK_STATE}.curl_calls"
-COUNT_FILE="${MOCK_STATE}.curl_count"
-COUNT="\$(cat "\${COUNT_FILE}" 2>/dev/null || echo 0)"
-COUNT=\$((COUNT + 1))
-echo "\$COUNT" > "\$COUNT_FILE"
-if [[ "\$COUNT" -le 2 ]]; then
-  cat "${FIXTURES}/timeline_mixed_partial.json"
-else
-  cat "${FIXTURES}/timeline_succeeded.json"
-fi
+case "\$*" in
+  *"/runs?"*)
+    cat "${FIXTURES}/queue_response.json"
+    ;;
+  *"/timeline?"*)
+    COUNT_FILE="${MOCK_STATE}.curl_count"
+    COUNT="\$(cat "\${COUNT_FILE}" 2>/dev/null || echo 0)"
+    COUNT=\$((COUNT + 1))
+    echo "\$COUNT" > "\$COUNT_FILE"
+    if [[ "\$COUNT" -le 2 ]]; then
+      cat "${FIXTURES}/timeline_mixed_partial.json"
+    else
+      cat "${FIXTURES}/timeline_succeeded.json"
+    fi
+    ;;
+  *)
+    echo "unexpected curl call: \$*" >&2
+    exit 99
+    ;;
+esac
 EOF
 chmod +x "${MOCK_BIN}/curl"
 run_test "all stages required before terminal" PASS run_with_env test/e2e_baseline
