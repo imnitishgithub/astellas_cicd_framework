@@ -15,6 +15,8 @@ CONSUMER_BRANCH="${1:?usage: run_e2e_harness.sh <consumer_branch>}"
 POLL_INTERVAL_SECONDS="${POLL_INTERVAL_SECONDS:-15}"
 POLL_TIMEOUT_SECONDS="${POLL_TIMEOUT_SECONDS:-1800}"
 
+export AZURE_DEVOPS_EXT_PAT="${SYSTEM_ACCESSTOKEN}"
+
 echo "[harness] queueing consumer build: branch=${CONSUMER_BRANCH} frameworkRef=${FRAMEWORK_REF} bundle_id=${BUNDLE_ID}"
 
 queue_json="$(az pipelines run \
