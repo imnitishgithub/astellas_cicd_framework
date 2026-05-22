@@ -7,6 +7,7 @@ Centralized Azure DevOps pipeline templates and helper scripts for Databricks re
 - **Current stable release:** `v0.8.0`
 - Framework changes should be consumed by pinning a release tag (example below).
 - Production deployments (DAB) are tag-driven by `release/*` refs (calver, e.g. `release/20260301.1`).
+- Upgrading from a previous tag? See [UPGRADE.md](UPGRADE.md).
 
 ## Repository layout
 

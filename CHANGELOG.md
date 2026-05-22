@@ -15,6 +15,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [v0.8.0] - 2026-05-14
 
+> See [UPGRADE.md#v0.8.0](UPGRADE.md#v0.8.0) for required consumer changes.
+
 ### Added
 
 - `scripts/ado/validate_approvers.sh`: PR fails on a broken `APPROVERS` file (missing file, missing header, empty REQUIRED/PRODUCTION section, or unknown ADO identity).
@@ -38,6 +40,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [v0.7.0] - 2026-04-27
 
+> See [UPGRADE.md#v0.7.0](UPGRADE.md#v0.7.0) for required consumer changes.
+
 ### Added
 - `variableGroupPrefix` parameter on `databricks-dab.yml`: lets consumers define the variable group prefix (default `'DBX_FND'`).
 - `pythonVersion` parameter on `databricks-dab.yml`: pins the Python version (`3.11` or `3.12`) used by the pipeline agent.
@@ -49,6 +53,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `workspace` parameter on `databricks-dab.yml` now accepts any value (not limited to `EU` or `US`); variable group is resolved as `<variableGroupPrefix>_<workspace>_<env>`. New geographies (e.g. `JP`) require no framework change.
 
 ## [v0.6.0] - 2026-04-16
+
+> See [UPGRADE.md#v0.6.0](UPGRADE.md#v0.6.0) for required consumer changes.
 
 ### Added                                                                  
 
@@ -66,11 +72,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [v0.5.0] - 2026-04-09
 
+> See [UPGRADE.md#v0.5.0](UPGRADE.md#v0.5.0) for required consumer changes.
+
 ### Added
 
 - `databricksClientId` parameter in `databricks-dab.yml`, which allows per-project Databricks service principals, addressing the limit of SPN federation policy in Databricks
 
 ## [v0.4.0] - 2026-03-19
+
+> See [UPGRADE.md#v0.4.0](UPGRADE.md#v0.4.0) for required consumer changes.
 
 ### Added
 
@@ -84,6 +94,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `TagRelease` skips pre-release versions and depends on all three deploy stages
 
 ## [v0.3.0] - 2026-03-16
+
+> See [UPGRADE.md#v0.3.0](UPGRADE.md#v0.3.0) for required consumer changes.
 
 ### Added
 
