@@ -93,7 +93,7 @@ stages:
                     exit 1
                   fi
                   chmod +x scripts/ado/run_e2e_harness.sh
-                  scripts/ado/run_e2e_harness.sh main
+                  scripts/ado/run_e2e_harness.sh test/e2e_baseline
                 displayName: Run E2E harness (baseline)
                 env:
                   CONSUMER_PIPELINE_ID: $(CONSUMER_PIPELINE_ID)
