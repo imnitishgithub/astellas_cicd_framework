@@ -10,10 +10,32 @@ CONSUMER_BRANCH="${1:?usage: run_e2e_harness.sh <consumer_branch>}"
 : "${CONSUMER_ORG:?CONSUMER_ORG required}"
 : "${FRAMEWORK_REF:?FRAMEWORK_REF required}"
 : "${BUNDLE_ID:?BUNDLE_ID required}"
-: "${SYSTEM_ACCESSTOKEN:?SYSTEM_ACCESSTOKEN required}"
+: "${ADO_SP_CLIENT_ID:?ADO_SP_CLIENT_ID required}"
+: "${ADO_SP_CLIENT_SECRET:?ADO_SP_CLIENT_SECRET required}"
+: "${AZURE_TENANT_ID:?AZURE_TENANT_ID required}"
 
 POLL_INTERVAL_SECONDS="${POLL_INTERVAL_SECONDS:-15}"
 POLL_TIMEOUT_SECONDS="${POLL_TIMEOUT_SECONDS:-1800}"
+
+# Exchange SP client_credentials for an ADO bearer token. System.AccessToken
+# is scoped under enforceReferencedRepoScopedToken in a way that breaks the
+# /runs POST against another pipeline, so we use the same SP-token pattern as
+# scripts/onboard_project.sh in ado_management.
+echo "[harness] obtaining ADO bearer token via SP client_credentials"
+token_response="$(curl -sS -X POST \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  --data-urlencode "grant_type=client_credentials" \
+  --data-urlencode "client_id=${ADO_SP_CLIENT_ID}" \
+  --data-urlencode "client_secret=${ADO_SP_CLIENT_SECRET}" \
+  --data-urlencode "scope=499b84ac-1321-427f-aa17-267ca6975798/.default" \
+  "https://login.microsoftonline.com/${AZURE_TENANT_ID}/oauth2/v2.0/token")"
+
+ADO_BEARER_TOKEN="$(echo "${token_response}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || echo "")"
+if [[ -z "${ADO_BEARER_TOKEN}" ]]; then
+  echo "[harness] failed to obtain ADO bearer token from SP credentials" >&2
+  echo "${token_response}" >&2
+  exit 1
+fi
 
 echo "[harness] queueing consumer build: branch=${CONSUMER_BRANCH} frameworkRef=${FRAMEWORK_REF} bundle_id=${BUNDLE_ID}"
 
@@ -41,7 +63,7 @@ queue_status="$(curl -sS \
   -o "${queue_response_file}" \
   -w "%{http_code}" \
   -X POST \
-  -H "Authorization: Bearer ${SYSTEM_ACCESSTOKEN}" \
+  -H "Authorization: Bearer ${ADO_BEARER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d "${queue_body}" \
   "${CONSUMER_ORG}/${CONSUMER_PROJECT// /%20}/_apis/pipelines/${CONSUMER_PIPELINE_ID}/runs?api-version=7.1")"
@@ -62,7 +84,7 @@ DEADLINE=$(( $(date +%s) + POLL_TIMEOUT_SECONDS ))
 
 while (( $(date +%s) < DEADLINE )); do
   timeline="$(curl -fsS \
-    -H "Authorization: Bearer ${SYSTEM_ACCESSTOKEN}" \
+    -H "Authorization: Bearer ${ADO_BEARER_TOKEN}" \
     "${CONSUMER_ORG}/${CONSUMER_PROJECT// /%20}/_apis/build/builds/${BUILD_ID}/timeline?api-version=7.1-preview.2")"
 
   terminal="$(echo "${timeline}" | python3 -c '

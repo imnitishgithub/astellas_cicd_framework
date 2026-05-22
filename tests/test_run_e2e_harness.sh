@@ -30,6 +30,9 @@ for i in "\${!args[@]}"; do
   fi
 done
 case "\$*" in
+  *"oauth2/v2.0/token"*)
+    printf '{"access_token":"fake-sp-token","token_type":"Bearer","expires_in":3600}'
+    ;;
   *"/runs?"*)
     if [[ -n "\${out_file}" ]]; then
       cat "${FIXTURES}/queue_response.json" > "\${out_file}"
@@ -64,7 +67,9 @@ run_with_env() {
     CONSUMER_ORG="https://dev.azure.com/Astellas-DigitalX" \
     FRAMEWORK_REF="feature/test" \
     BUNDLE_ID="e2e_12345" \
-    SYSTEM_ACCESSTOKEN="fake-token" \
+    ADO_SP_CLIENT_ID="fake-client-id" \
+    ADO_SP_CLIENT_SECRET="fake-client-secret" \
+    AZURE_TENANT_ID="fake-tenant-id" \
     POLL_INTERVAL_SECONDS=0 \
     POLL_TIMEOUT_SECONDS=10 \
     "$SCRIPT" "$@"
@@ -99,6 +104,9 @@ for i in "\${!args[@]}"; do
   fi
 done
 case "\$*" in
+  *"oauth2/v2.0/token"*)
+    printf '{"access_token":"fake-sp-token","token_type":"Bearer","expires_in":3600}'
+    ;;
   *"/runs?"*)
     if [[ -n "\${out_file}" ]]; then
       cat "${FIXTURES}/queue_response.json" > "\${out_file}"

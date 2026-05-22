@@ -29,6 +29,13 @@ pool:
   vmImage: ubuntu-22.04
 
 variables:
+  # ADO_MANAGEMENT supplies CLIENT_ID, CLIENT_SECRET, AZURE_TENANT_ID for the
+  # service principal that queues the consumer pipeline. We cannot use
+  # System.AccessToken for the cross-pipeline /runs POST because the project
+  # enforces enforceReferencedRepoScopedToken, which restricts the calling
+  # build's token in ways that block this call even when the underlying
+  # identity has nominal Read on the consumer repo.
+  - group: ADO_MANAGEMENT
   - name: CONSUMER_ORG
     value: https://dev.azure.com/Astellas-DigitalX
   - name: CONSUMER_PROJECT
@@ -94,4 +101,6 @@ stages:
                   CONSUMER_ORG: $(CONSUMER_ORG)
                   FRAMEWORK_REF: $(FRAMEWORK_REF)
                   BUNDLE_ID: e2e_$(Build.BuildId)
-                  SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+                  ADO_SP_CLIENT_ID: $(CLIENT_ID)
+                  ADO_SP_CLIENT_SECRET: $(CLIENT_SECRET)
+                  AZURE_TENANT_ID: $(AZURE_TENANT_ID)
