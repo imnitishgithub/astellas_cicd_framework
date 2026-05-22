@@ -6,6 +6,8 @@ chmod +x "$SCRIPT"
 
 # Set up a temp git repo with tags for ordering tests.
 git init -q "${TEST_TMP}/repo"
+git -C "${TEST_TMP}/repo" config user.email "ci@astellas.com"
+git -C "${TEST_TMP}/repo" config user.name "ci"
 git -C "${TEST_TMP}/repo" commit --allow-empty -q -m "init"
 git -C "${TEST_TMP}/repo" tag release/20260301.1
 git -C "${TEST_TMP}/repo" tag release/20260301.2
