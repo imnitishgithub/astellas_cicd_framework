@@ -8,16 +8,22 @@ pr:
     include:
       - main
 
-# Declared so this pipeline's build identity is authorized to queue builds
-# on the consumer pipeline's repo. The harness does not check this repo out;
-# the declaration is only there to satisfy the server-side resource validation
-# when posting to /_apis/pipelines/{id}/runs. First build pauses for a
-# one-time "permit access" approval in the ADO UI.
+# Declared so this pipeline's scoped build token can access the repos that the
+# consumer pipeline (482) references at run time. The harness does not check
+# out either repo; the declarations exist only because the project has
+# enforceReferencedRepoScopedToken enabled, which limits the calling pipeline's
+# token to repos declared here. The consumer pipeline extends a template from
+# astellas_cicd_framework, so that repo must be declared too even though the
+# harness never touches it directly. First build after adding each declaration
+# pauses for a one-time "permit access" approval in the ADO UI.
 resources:
   repositories:
     - repository: consumer
       type: git
       name: databricks_repo_template
+    - repository: cicdFramework
+      type: git
+      name: astellas_cicd_framework
 
 pool:
   vmImage: ubuntu-22.04
